@@ -29,7 +29,48 @@ class StudentPortalTest extends TestCase
         ])->assertRedirect(route('student.dashboard'));
 
         $this->assertAuthenticatedAs($student->user);
-        $this->get(route('student.dashboard'))->assertOk();
+        $this->get(route('student.dashboard'))
+            ->assertOk()
+            ->assertSee('aria-label="Open Study Helper"', false)
+            ->assertSee('class="ai-helper-trigger"', false)
+            ->assertSee('Your progress')
+            ->assertSee('Your recent wins');
+    }
+
+    public function test_student_dashboard_shows_real_activity_completion_progress(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $class = SchoolClass::create([
+            'name' => 'Learning Group',
+            'support_tier' => 'Inclusive',
+            'teacher_id' => $teacher->id,
+        ]);
+        $student = $this->createStudent(classId: $class->id);
+        $completed = Activity::create([
+            'class_id' => $class->id,
+            'teacher_id' => $teacher->id,
+            'title' => 'Completed activity',
+            'literal_instructions' => 'Practice one step.',
+            'activity_type' => 'visual_worksheet',
+        ]);
+        Activity::create([
+            'class_id' => $class->id,
+            'teacher_id' => $teacher->id,
+            'title' => 'Next activity',
+            'literal_instructions' => 'Try the next step.',
+            'activity_type' => 'visual_worksheet',
+        ]);
+        $student->activities()->attach($completed->id, [
+            'status' => 'completed',
+            'completed_at' => now(),
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('student.dashboard'))
+            ->assertOk()
+            ->assertSee('1 / 2')
+            ->assertSee('aria-valuenow="50"', false)
+            ->assertSee('You have completed 1 activity.');
     }
 
     public function test_picture_pin_login_uses_the_pin_configured_during_admission(): void

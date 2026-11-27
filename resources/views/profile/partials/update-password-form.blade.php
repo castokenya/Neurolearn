@@ -1,47 +1,51 @@
-<section>
+<section class="account-card" aria-labelledby="update-password-title">
     <header>
-        <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Update Password') }}
-        </h2>
-
-        <p class="mt-1 text-sm text-gray-600">
-            {{ __('Ensure your account is using a long, random password to stay secure.') }}
-        </p>
+        <span class="account-card-icon" aria-hidden="true"><i class="bi bi-shield-lock-fill"></i></span>
+        <div>
+            <h3 id="update-password-title">{{ __('Update password') }}</h3>
+            <p>{{ __('Use a strong password that you do not use for other accounts.') }}</p>
+        </div>
     </header>
 
-    <form method="post" action="{{ route('password.update') }}" class="mt-6 space-y-6">
+    <form method="post" action="{{ route('password.update') }}">
         @csrf
         @method('put')
 
-        <div>
-            <x-input-label for="update_password_current_password" :value="__('Current Password')" />
-            <x-text-input id="update_password_current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
-            <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-2" />
+        <div class="account-fields">
+            <div class="account-field account-field-full">
+                <label class="account-label" for="update_password_current_password">{{ __('Current password') }}</label>
+                <input class="account-input" id="update_password_current_password" name="current_password"
+                    type="password" autocomplete="current-password" required>
+                @if ($errors->updatePassword->get('current_password'))
+                    <p class="account-error">{{ implode(' ', $errors->updatePassword->get('current_password')) }}</p>
+                @endif
+            </div>
+
+            <div class="account-field">
+                <label class="account-label" for="update_password_password">{{ __('New password') }}</label>
+                <input class="account-input" id="update_password_password" name="password"
+                    type="password" autocomplete="new-password" required>
+                @if ($errors->updatePassword->get('password'))
+                    <p class="account-error">{{ implode(' ', $errors->updatePassword->get('password')) }}</p>
+                @endif
+            </div>
+
+            <div class="account-field">
+                <label class="account-label" for="update_password_password_confirmation">{{ __('Confirm new password') }}</label>
+                <input class="account-input" id="update_password_password_confirmation" name="password_confirmation"
+                    type="password" autocomplete="new-password" required>
+                @if ($errors->updatePassword->get('password_confirmation'))
+                    <p class="account-error">{{ implode(' ', $errors->updatePassword->get('password_confirmation')) }}</p>
+                @endif
+            </div>
         </div>
 
-        <div>
-            <x-input-label for="update_password_password" :value="__('New Password')" />
-            <x-text-input id="update_password_password" name="password" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password')" class="mt-2" />
-        </div>
-
-        <div>
-            <x-input-label for="update_password_password_confirmation" :value="__('Confirm Password')" />
-            <x-text-input id="update_password_password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" class="mt-2" />
-        </div>
-
-        <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
-
+        <div class="account-actions">
+            <button type="submit" class="account-button">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>{{ __('Update password') }}
+            </button>
             @if (session('status') === 'password-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => show = false, 2000)"
-                    class="text-sm text-gray-600"
-                >{{ __('Saved.') }}</p>
+                <span class="account-saved" role="status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>{{ __('Password updated') }}</span>
             @endif
         </div>
     </form>

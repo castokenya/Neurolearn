@@ -1,39 +1,36 @@
 <x-guest-layout>
+    <h1 class="h4 fw-bold mb-1">{{ __('Choose a new password') }}</h1>
+    <p class="mb-4" style="color:var(--nl-muted)">{{ __('Set a new password for your NeuroLearn account.') }}</p>
+
+    @if ($errors->any())
+        <div class="guest-error p-3 mb-4" role="alert">
+            <strong>{{ __('Please review the information below.') }}</strong>
+            <ul class="mb-0 mt-2 ps-3">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('password.store') }}">
         @csrf
-
-        <!-- Password Reset Token -->
         <input type="hidden" name="token" value="{{ $request->route('token') }}">
 
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email', $request->email)" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
-        </div>
+        <label for="email" class="guest-label">{{ __('Email address') }}</label>
+        <input id="email" class="guest-input" type="email" name="email"
+            value="{{ old('email', $request->email) }}" required autofocus autocomplete="username">
 
-        <!-- Password -->
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('Password')" />
-            <x-text-input id="password" class="block mt-1 w-full" type="password" name="password" required autocomplete="new-password" />
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
-        </div>
+        <label for="password" class="guest-label">{{ __('New password') }}</label>
+        <input id="password" class="guest-input" type="password" name="password"
+            required autocomplete="new-password">
 
-        <!-- Confirm Password -->
-        <div class="mt-4">
-            <x-input-label for="password_confirmation" :value="__('Confirm Password')" />
+        <label for="password_confirmation" class="guest-label">{{ __('Confirm new password') }}</label>
+        <input id="password_confirmation" class="guest-input" type="password" name="password_confirmation"
+            required autocomplete="new-password">
 
-            <x-text-input id="password_confirmation" class="block mt-1 w-full"
-                                type="password"
-                                name="password_confirmation" required autocomplete="new-password" />
-
-            <x-input-error :messages="$errors->get('password_confirmation')" class="mt-2" />
-        </div>
-
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
-                {{ __('Reset Password') }}
-            </x-primary-button>
-        </div>
+        <button type="submit" class="guest-button w-100 mt-4">
+            <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>{{ __('Reset password') }}
+        </button>
     </form>
 </x-guest-layout>

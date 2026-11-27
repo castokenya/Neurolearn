@@ -14,7 +14,6 @@ use App\Models\GazettePost;
 use App\Models\IepMilestone;
 use App\Models\Result;
 use App\Models\Student;
-use App\Services\NeuroAiService;
 use App\Services\SchoolNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,6 +40,17 @@ class StudentDashboardController extends Controller
     public function dashboard()
     {
         $student = $this->student();
+        $activityCount = Activity::where('class_id', $student->class_id)->count();
+        $completedActivityCount = $student->activities()
+            ->wherePivot('status', 'completed')
+            ->count();
+        $activityCompletionRate = $activityCount > 0
+            ? (int) round(($completedActivityCount / $activityCount) * 100)
+            : 0;
+        $goalCount = IepMilestone::where('student_id', $student->id)->count();
+        $completedGoalCount = IepMilestone::where('student_id', $student->id)
+            ->where('status', 'achieved')
+            ->count();
 
         // Today's attendance check-in (if already done)
         $todayCheckIn = Attendance::where('student_id', $student->id)
@@ -85,6 +95,11 @@ class StudentDashboardController extends Controller
             'pendingExams',
             'pendingActivities',
             'activeClubChallenges',
+            'activityCount',
+            'completedActivityCount',
+            'activityCompletionRate',
+            'goalCount',
+            'completedGoalCount',
         ));
     }
 
@@ -489,37 +504,6 @@ class StudentDashboardController extends Controller
         $total    = $milestones->count();
 
         return view('student.iep', compact('student', 'milestones', 'achieved', 'total'));
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // 6. AI STUDY HELPER — POST /student/ai-helper
-    // ─────────────────────────────────────────────────────────────────────────
-
-    public function aiHelper(Request $request, NeuroAiService $ai)
-    {
-        $validated = $request->validate([
-            'prompt' => ['required', 'string', 'max:1000'],
-        ]);
-
-        $student = $this->student();
-
-        try {
-            $reply = $ai->explainForLearner(
-                $validated['prompt'],
-                $student->kid_track_label,
-                $student->age
-            );
-        } catch (\Throwable $exception) {
-            Log::error('Student AI helper could not generate a reply.', [
-                'student_id' => $student->id,
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
-            ]);
-
-            $reply = 'The Study Helper is not available right now. Please try again in a little while or ask your teacher for help.';
-        }
-
-        return response()->json(['reply' => $reply]);
     }
 
     // ─────────────────────────────────────────────────────────────────────────

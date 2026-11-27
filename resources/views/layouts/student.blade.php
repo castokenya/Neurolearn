@@ -201,19 +201,6 @@
         .pin-btn.selected-pin { border-color: var(--nl-primary); background: var(--nl-primary-lt); color: var(--nl-primary); transform: scale(1.06); }
         .pin-btn i { font-size: 1.8rem; }
 
-        /* ── AI Drawer ───────────────────────────────────────────────── */
-        #ai-drawer {
-            position: fixed; right: 0; bottom: 0; top: 58px;
-            width: min(340px, 100vw); background: var(--nl-surface);
-            border-left: 1px solid var(--nl-border);
-            display: flex; flex-direction: column;
-            transform: translateX(100%);
-            transition: transform .22s ease;
-            z-index: 300;
-            box-shadow: -4px 0 24px rgba(0,0,0,.07);
-        }
-        #ai-drawer.open { transform: translateX(0); }
-
         /* ── Alert colors calm re-mapped ─────────────────────────────── */
         .nl-alert-success {
             background: #e8f2eb; border: 1px solid #a8d5b5;
@@ -335,11 +322,7 @@
                     🔥 {{ $studentAccount->streak_days }} day{{ $studentAccount->streak_days !== 1 ? 's' : '' }}
                 </span>
                 @endif
-                {{-- AI Helper toggle --}}
-                <button class="btn btn-sm btn-read-aloud" onclick="toggleAiDrawer()" id="ai-toggle-btn" title="Open Study Helper">
-                    <i class="bi bi-robot"></i>
-                    <span class="d-none d-sm-inline">Study Helper</span>
-                </button>
+                <x-ai-helper-drawer />
             </div>
         </header>
 
@@ -374,41 +357,6 @@
         </main>
     </div>
 
-    {{-- AI Study Helper Drawer --}}
-    <div id="ai-drawer" aria-label="Study Helper">
-        <div class="d-flex align-items-center justify-content-between p-3 border-bottom">
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-robot fs-5" style="color:var(--nl-accent)"></i>
-                <strong style="font-size:.9rem">Study Helper</strong>
-            </div>
-            <button class="btn btn-sm btn-light" onclick="toggleAiDrawer()">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-
-        <div id="ai-messages" class="flex-grow-1 p-3 overflow-auto" style="font-size:.85rem">
-            <div class="text-center py-4" style="color:var(--nl-muted)">
-                <i class="bi bi-chat-dots fs-3 d-block mb-2"></i>
-                Ask me anything about your lessons! I will give you short, clear steps.
-            </div>
-        </div>
-
-        <form id="ai-helper-form" class="p-3 border-top">
-            <div class="d-flex gap-2">
-                <input type="text" id="ai-prompt-input" class="form-control form-control-sm"
-                    placeholder="Ask a question…" maxlength="1000" required
-                    style="border-radius:10px;font-size:.85rem">
-                <button type="submit" class="btn btn-sm"
-                    style="background:var(--nl-primary);color:#fff;border-radius:10px;min-width:40px">
-                    <i class="bi bi-send-fill"></i>
-                </button>
-            </div>
-            <div id="ai-loading" class="mt-2 text-center d-none" role="status" aria-live="polite" style="font-size:.78rem;color:var(--nl-muted)">
-                <span class="spinner-border spinner-border-sm me-1"></span> Thinking...
-            </div>
-        </form>
-    </div>
-
     {{-- Bootstrap 5 JS --}}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -421,80 +369,6 @@
     function closeSidebar() {
         document.getElementById('nl-sidebar').classList.remove('open');
         document.getElementById('nl-overlay').classList.remove('show');
-    }
-
-    // ── AI Drawer toggle ────────────────────────────────────────────
-    function toggleAiDrawer() {
-        const drawer = document.getElementById('ai-drawer');
-        const isOpen = drawer.classList.toggle('open');
-        document.getElementById('ai-toggle-btn').classList.toggle('speaking', isOpen);
-        if (isOpen) document.getElementById('ai-prompt-input').focus();
-    }
-
-    // ── Send AI prompt ──────────────────────────────────────────────
-    document.getElementById('ai-helper-form').addEventListener('submit', sendAiPrompt);
-
-    async function sendAiPrompt(event) {
-        event.preventDefault();
-        const input   = document.getElementById('ai-prompt-input');
-        const prompt  = input.value.trim();
-        if (!prompt) return;
-
-        input.value = '';
-        appendAiMessage('you', prompt);
-
-        const loading = document.getElementById('ai-loading');
-        loading.classList.remove('d-none');
-
-        try {
-            const res = await fetch('{{ route('student.ai-helper') }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                },
-                body: JSON.stringify({ prompt }),
-            });
-            const data = await res.json();
-            if (!res.ok || typeof data.reply !== 'string' || data.reply.trim() === '') {
-                throw new Error('The Study Helper could not answer that request.');
-            }
-            appendAiMessage('helper', data.reply);
-        } catch (error) {
-            appendAiMessage('helper', 'The Study Helper could not respond. Please check your connection and try again.');
-        } finally {
-            loading.classList.add('d-none');
-        }
-    }
-
-    function appendAiMessage(role, text) {
-        const container = document.getElementById('ai-messages');
-        const isHelper  = role === 'helper';
-        const div       = document.createElement('div');
-        div.className   = `mb-3 ${isHelper ? '' : 'text-end'}`;
-
-        const bubble = document.createElement('div');
-        bubble.style.cssText = `
-            display:inline-block; max-width:88%; padding:.7rem .9rem;
-            border-radius:12px; font-size:.82rem; line-height:1.6;
-            background:${isHelper ? 'var(--nl-primary-lt)' : 'var(--nl-accent-lt)'};
-            color:${isHelper ? 'var(--nl-primary)' : 'var(--nl-accent)'};
-            text-align:left; white-space:pre-wrap;
-        `;
-        bubble.textContent = text;
-        div.appendChild(bubble);
-
-        if (isHelper) {
-            const btn = document.createElement('button');
-            btn.className = 'btn-read-aloud d-block mt-1';
-            btn.innerHTML = '<i class="bi bi-volume-up-fill"></i> Read Aloud';
-            btn.onclick = () => speakText(text, btn);
-            div.appendChild(btn);
-        }
-
-        container.appendChild(div);
-        container.scrollTop = container.scrollHeight;
     }
 
     // ── Web Speech API ──────────────────────────────────────────────
@@ -516,6 +390,7 @@
         currentUtterance = utter;
         window.speechSynthesis.speak(utter);
     }
+    window.speakText = speakText;
 
     // Global read-aloud init for pages that use data-read-aloud
     document.addEventListener('DOMContentLoaded', () => {

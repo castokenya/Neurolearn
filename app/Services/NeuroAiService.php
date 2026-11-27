@@ -16,8 +16,45 @@ class NeuroAiService
      */
     public function ask(string $systemInstruction, string $userPrompt, bool $jsonMode = false): string
     {
+        return $this->generateContent(
+            $systemInstruction,
+            [[
+                'role' => 'user',
+                'parts' => [['text' => $userPrompt]],
+            ]],
+            $jsonMode
+        );
+    }
+
+    /**
+     * Send prior learner chat turns and the current question to Google Gemini.
+     *
+     * @param array<int, array{role: 'user'|'assistant', content: string}> $history
+     */
+    public function askLearnerConversation(
+        string $systemInstruction,
+        array $history,
+        string $userPrompt
+    ): string {
+        $contents = array_map(
+            fn (array $message) => [
+                'role' => $message['role'] === 'assistant' ? 'model' : 'user',
+                'parts' => [['text' => $message['content']]],
+            ],
+            $history
+        );
+        $contents[] = [
+            'role' => 'user',
+            'parts' => [['text' => $userPrompt]],
+        ];
+
+        return $this->generateContent($systemInstruction, $contents);
+    }
+
+    private function generateContent(string $systemInstruction, array $contents, bool $jsonMode = false): string
+    {
         $apiKey = config('services.gemini.key');
-        $model  = config('services.gemini.model', 'gemini-2.5-flash');
+        $model = config('services.gemini.model') ?: 'gemini-3.8-flash';
 
         if (empty($apiKey)) {
             throw new RuntimeException('GEMINI_API_KEY is missing in your .env file.');
@@ -27,12 +64,7 @@ class NeuroAiService
             'systemInstruction' => [
                 'parts' => [['text' => $systemInstruction]],
             ],
-            'contents' => [
-                [
-                    'role'  => 'user',
-                    'parts' => [['text' => $userPrompt]],
-                ],
-            ],
+            'contents' => $contents,
             'generationConfig' => [
                 'temperature' => 0.3,
             ],
@@ -42,22 +74,35 @@ class NeuroAiService
             $payload['generationConfig']['responseMimeType'] = 'application/json';
         }
 
-        $response = Http::timeout(30)->post(
-            'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model)
-                . ':generateContent?key=' . urlencode($apiKey),
-            $payload
-        );
+        $response = Http::acceptJson()
+            ->withHeaders(['x-goog-api-key' => $apiKey])
+            ->timeout(30)
+            ->post(
+                'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model)
+                    . ':generateContent',
+                $payload
+            );
 
         if ($response->failed()) {
-            throw new RuntimeException('AI request failed: ' . $response->body());
+            throw new RuntimeException('AI request failed with HTTP ' . $response->status() . '.');
         }
 
-        $text = data_get($response->json(), 'candidates.0.content.parts.0.text');
-        if (!is_string($text) || trim($text) === '') {
-            throw new RuntimeException('AI response did not contain text.');
+        $parts = data_get($response->json(), 'candidates.0.content.parts', []);
+        $textParts = [];
+        foreach ((array) $parts as $part) {
+            if (isset($part['text']) && is_string($part['text']) && trim($part['text']) !== '') {
+                $textParts[] = trim($part['text']);
+            }
         }
 
-        return trim($text);
+        if ($textParts === []) {
+            $reason = data_get($response->json(), 'candidates.0.finishReason');
+            throw new RuntimeException(
+                'AI response did not contain text' . (is_string($reason) ? ' (' . $reason . ').' : '.')
+            );
+        }
+
+        return implode("\n", $textParts);
     }
 
     /**
@@ -98,6 +143,20 @@ PROMPT;
      */
     public function explainForLearner(string $question, string $learningTrack = 'My Learning Path', ?int $age = null): string
     {
+        return $this->explainLearnerConversation([], $question, $learningTrack, $age);
+    }
+
+    /**
+     * Explain a learner's question using recent successful turns as context.
+     *
+     * @param array<int, array{role: 'user'|'assistant', content: string}> $history
+     */
+    public function explainLearnerConversation(
+        array $history,
+        string $question,
+        string $learningTrack = 'My Learning Path',
+        ?int $age = null
+    ): string {
         $ageBand = $age !== null && $age >= 10 ? 'ages 10–14' : 'ages 5–9';
         $system = <<<PROMPT
 You are NeuroLearn Study Helper, a calm tutor for a learner in {$ageBand}. Their learning support is "{$learningTrack}".
@@ -109,7 +168,31 @@ Rules:
 - Keep the tone calm and helpful. Do not mention the learner's support track or age.
 PROMPT;
 
-        return $this->ask($system, $question, false);
+        return $this->askLearnerConversation($system, $history, $question);
+    }
+
+    /**
+     * Explain a question for an authenticated non-student portal user.
+     *
+     * @param array<int, array{role: 'user'|'assistant', content: string}> $history
+     */
+    public function explainPortalConversation(array $history, string $question, string $role): string
+    {
+        $audience = match ($role) {
+            'teacher' => 'a teacher supporting learners',
+            'parent' => 'a parent or guardian supporting a learner',
+            'admin' => 'a school administrator',
+            default => 'a NeuroLearn Hub user',
+        };
+        $system = <<<PROMPT
+You are NeuroLearn Study Helper supporting {$audience}.
+Give accurate, calm, practical answers about learning, classroom support, family learning, and using the school portal.
+Use clear language and numbered steps when they make instructions easier to follow.
+Do not diagnose learners, invent school records, or claim to take actions in the portal.
+Ask one short clarifying question when the request lacks information needed for a reliable answer.
+PROMPT;
+
+        return $this->askLearnerConversation($system, $history, $question);
     }
 
     /**

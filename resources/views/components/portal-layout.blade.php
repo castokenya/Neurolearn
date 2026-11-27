@@ -146,12 +146,20 @@
                     <p class="text-xs font-bold text-slate-900 truncate">{{ auth()->user()->name }}</p>
                     <p class="text-[11px] text-slate-400 truncate">{{ auth()->user()->email }}</p>
                 </div>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="p-2 text-slate-400 hover:text-rose-600 rounded-lg transition" title="Log Out">
-                        <i class="bi bi-box-arrow-right"></i>
-                    </button>
-                </form>
+                <div class="flex shrink-0 items-center gap-1">
+                    <a href="{{ route('profile.edit') }}"
+                        class="rounded-lg p-2 text-slate-500 transition hover:bg-indigo-50 hover:text-indigo-700"
+                        aria-label="Account and password settings" title="Account & Password">
+                        <i class="bi bi-person-gear" aria-hidden="true"></i>
+                    </a>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            aria-label="Log out" title="Log Out">
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
     </aside>
@@ -182,6 +190,7 @@
                     <i class="bi" :class="calmMode ? 'bi-brightness-low-fill' : 'bi-brightness-high'" aria-hidden="true"></i>
                     <span class="hidden sm:inline" x-text="calmMode ? 'Calm Mode: ON' : 'Calm Mode'"></span>
                 </button>
+                <x-ai-helper-drawer />
             </div>
         </header>
 

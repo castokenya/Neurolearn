@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminReportController;
+use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Student\StudentAuthController;
 use App\Http\Controllers\Student\StudentDashboardController;
@@ -12,8 +13,10 @@ use App\Http\Controllers\Parent\ParentDashboardController;
 use App\Http\Controllers\ParentPortal\MpesaController;
 
 Route::get('/', function () {
-    return view('welcome');
-});
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : view('welcome');
+})->name('home');
 
 // Visual Picture-PIN Login for younger/non-typing students
 Route::middleware('guest')->group(function () {
@@ -33,6 +36,8 @@ Route::get('/dashboard', function () {
 })->middleware(['auth'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
+    Route::post('/ai-helper', [AiAssistantController::class, 'reply'])->name('ai-helper');
+
     // Profile
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -145,8 +150,6 @@ Route::middleware('auth')->group(function () {
         // My Goals (IEP)
         Route::get('/iep',                                         [StudentDashboardController::class, 'iep'])->name('iep');
 
-        // AI Study Helper
-        Route::post('/ai-helper',                                  [StudentDashboardController::class, 'aiHelper'])->name('ai-helper');
     });
 });
 

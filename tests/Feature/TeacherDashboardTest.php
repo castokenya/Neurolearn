@@ -32,7 +32,10 @@ class TeacherDashboardTest extends TestCase
         $this->get(route('teacher.dashboard'))
             ->assertOk()
             ->assertSee('aria-label="Open navigation"', false)
-            ->assertSee('aria-label="Close navigation"', false);
+            ->assertSee('aria-label="Close navigation"', false)
+            ->assertSee('aria-label="Open Study Helper"', false)
+            ->assertSee('aria-label="Account and password settings"', false)
+            ->assertSee('data-endpoint="' . route('ai-helper') . '"', false);
     }
 
     public function test_teacher_login_does_not_redirect_to_an_admin_intended_url(): void

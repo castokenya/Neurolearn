@@ -156,7 +156,7 @@ class MpesaAndStudyHelperTest extends TestCase
             && in_array('Amount paid: KES 900.00', $mail->lines, true)
             && in_array('M-Pesa receipt: QK123ABC', $mail->lines, true)
             && in_array('Remaining balance: KES 1,000.00', $mail->lines, true)
-            && in_array('Payment status: Partial', $mail->lines, true));
+            && in_array('Payment status: Partial Payment', $mail->lines, true));
 
         $this->assertDatabaseHas('fee_payments', [
             'id' => $fee->id,
@@ -187,7 +187,7 @@ class MpesaAndStudyHelperTest extends TestCase
         $this->postJson(route('mpesa.callback'), $secondCallback)->assertOk();
         Mail::assertSent(ParentNotificationMail::class, 2);
         Mail::assertSent(ParentNotificationMail::class, fn ($mail) => $mail->hasTo($parent->email)
-            && in_array('Payment status: Paid / Successful', $mail->lines, true));
+            && in_array('Payment status: Fully Paid', $mail->lines, true));
 
         $this->assertDatabaseHas('fee_payments', [
             'id' => $fee->id,
@@ -201,7 +201,7 @@ class MpesaAndStudyHelperTest extends TestCase
             ->assertOk()
             ->assertJson([
                 'status' => 'paid',
-                'status_label' => 'Paid / Successful',
+                'status_label' => 'Fully Paid',
                 'amount_paid' => 2000,
                 'balance' => 0,
                 'mpesa_receipt' => 'QK789XYZ',
@@ -212,7 +212,7 @@ class MpesaAndStudyHelperTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.fees.index'))
             ->assertOk()
-            ->assertSee('Paid / Successful')
+            ->assertSee('Fully Paid')
             ->assertSee('QK789XYZ')
             ->assertSee('KES 2,000');
     }
@@ -266,7 +266,10 @@ class MpesaAndStudyHelperTest extends TestCase
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response([
                 'candidates' => [[
-                    'content' => ['parts' => [['text' => "1. Read the question.\n2. Find the key facts.\n3. Write one clear answer."]]],
+                    'content' => ['parts' => [
+                        ['text' => "1. Read the question.\n2. Find the key facts."],
+                        ['text' => '3. Write one clear answer.'],
+                    ]],
                 ]],
             ]),
         ]);
@@ -276,7 +279,13 @@ class MpesaAndStudyHelperTest extends TestCase
         );
 
         $this->actingAs($student->user)
-            ->postJson(route('student.ai-helper'), ['prompt' => 'How do I solve this?'])
+            ->postJson(route('ai-helper'), [
+                'prompt' => 'How do I solve this?',
+                'history' => [
+                    ['role' => 'user', 'content' => 'What is a fraction?'],
+                    ['role' => 'assistant', 'content' => 'A fraction names part of a whole.'],
+                ],
+            ])
             ->assertOk()
             ->assertExactJson([
                 'reply' => "1. Read the question.\n2. Find the key facts.\n3. Write one clear answer.",
@@ -284,10 +293,18 @@ class MpesaAndStudyHelperTest extends TestCase
 
         Http::assertSent(function ($request): bool {
             $instruction = data_get($request->data(), 'systemInstruction.parts.0.text', '');
+            $contents = $request->data()['contents'] ?? [];
 
             return str_contains($instruction, 'Extra Challenge Mode')
                 && str_contains($instruction, 'ages 10–14')
-                && !str_contains($instruction, '2e');
+                && !str_contains($instruction, '2e')
+                && str_contains($request->url(), '/models/gemini-3.8-flash:generateContent')
+                && $request->hasHeader('x-goog-api-key', 'test-key')
+                && $contents === [
+                    ['role' => 'user', 'parts' => [['text' => 'What is a fraction?']]],
+                    ['role' => 'model', 'parts' => [['text' => 'A fraction names part of a whole.']]],
+                    ['role' => 'user', 'parts' => [['text' => 'How do I solve this?']]],
+                ];
         });
     }
 
@@ -298,13 +315,74 @@ class MpesaAndStudyHelperTest extends TestCase
         $student = $this->createStudent();
 
         $this->actingAs($student->user)
-            ->postJson(route('student.ai-helper'), ['prompt' => 'Help me study'])
-            ->assertOk()
+            ->postJson(route('ai-helper'), ['prompt' => 'Help me study'])
+            ->assertStatus(503)
             ->assertJsonStructure(['reply'])
-            ->assertJsonPath('reply', 'The Study Helper is not available right now. Please try again in a little while or ask your teacher for help.');
+            ->assertJsonPath('reply', 'The Study Helper is temporarily unavailable. Please try again in a little while.');
 
         Log::shouldHaveReceived('error')->once();
         Http::assertNothingSent();
+    }
+
+    public function test_student_study_helper_reports_an_empty_ai_response_as_unavailable(): void
+    {
+        config(['services.gemini.key' => 'test-key']);
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [['content' => ['parts' => []]]],
+            ]),
+        ]);
+        Log::spy();
+        $student = $this->createStudent();
+
+        $this->actingAs($student->user)
+            ->postJson(route('ai-helper'), ['prompt' => 'Help me study'])
+            ->assertStatus(503)
+            ->assertJsonPath('reply', 'The Study Helper is temporarily unavailable. Please try again in a little while.');
+
+        Log::shouldHaveReceived('error')->once();
+    }
+
+    public function test_student_study_helper_reports_gemini_errors_as_unavailable(): void
+    {
+        config(['services.gemini.key' => 'test-key']);
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['message' => 'Provider unavailable'],
+            ], 503),
+        ]);
+        Log::spy();
+        $student = $this->createStudent();
+
+        $this->actingAs($student->user)
+            ->postJson(route('ai-helper'), ['prompt' => 'Help me study'])
+            ->assertStatus(503)
+            ->assertJsonPath('reply', 'The Study Helper is temporarily unavailable. Please try again in a little while.');
+
+        Log::shouldHaveReceived('error')->once();
+    }
+
+    public function test_ai_helper_is_available_to_every_authenticated_portal_role(): void
+    {
+        config(['services.gemini.key' => 'test-key']);
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => "1. Read the question.\n2. Choose one clear next step.\n3. Try that step."]]],
+                ]],
+            ]),
+        ]);
+
+        foreach (['admin', 'teacher', 'parent'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($user)
+                ->postJson(route('ai-helper'), ['prompt' => 'How can I support learning?'])
+                ->assertOk()
+                ->assertJsonStructure(['reply']);
+        }
+
+        Http::assertSentCount(3);
     }
 
     private function createStudent(

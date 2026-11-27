@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Student;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -18,7 +20,29 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->get('/profile');
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSee('Account & Security')
+            ->assertSee('Profile information')
+            ->assertSee('Update password')
+            ->assertSee('Delete account')
+            ->assertSee('name="current_password"', false);
+    }
+
+    public function test_student_account_page_uses_the_student_portal_layout(): void
+    {
+        $user = User::factory()->create(['role' => 'student']);
+        Student::create([
+            'user_id' => $user->id,
+            'admission_number' => 'PROFILE-001',
+            'learning_track' => 'balanced',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertSee('Account & Password')
+            ->assertSee('Account & Security')
+            ->assertSee('id="nl-sidebar"', false);
     }
 
     public function test_profile_information_can_be_updated(): void
@@ -95,5 +119,21 @@ class ProfileTest extends TestCase
             ->assertRedirect('/profile');
 
         $this->assertNotNull($user->fresh());
+    }
+
+    public function test_user_can_update_their_password_from_account_settings(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->put(route('password.update'), [
+                'current_password' => 'password',
+                'password' => 'new-secure-password',
+                'password_confirmation' => 'new-secure-password',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertTrue(Hash::check('new-secure-password', $user->fresh()->password));
     }
 }
