@@ -1,4 +1,5 @@
 <x-portal-layout title="Check-Ins & Parent Pulses — Teacher" header="Attendance, Sensory Bandwidth & Parent Pulses">
+    @include('teacher.partials.feedback')
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Attendance & Sensory Battery Form -->

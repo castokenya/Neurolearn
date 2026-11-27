@@ -38,6 +38,7 @@ if (boardElement) {
 
     function renderBoard() {
         const squares = game.board();
+        const restoreFocus = boardElement.contains(document.activeElement);
         boardElement.replaceChildren();
 
         squares.forEach((rank, rowIndex) => {
@@ -90,7 +91,7 @@ if (boardElement) {
 
         undoButton.disabled = game.history().length === 0;
         undoButton.setAttribute('aria-label', 'Undo the last chess move');
-        if (document.activeElement?.dataset?.square) {
+        if (restoreFocus) {
             boardElement.querySelector(`[data-square="${focusedSquare}"]`)?.focus();
         }
     }

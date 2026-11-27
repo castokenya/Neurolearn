@@ -47,6 +47,7 @@
         /* ── Sidebar ─────────────────────────────────────────────────── */
         #nl-sidebar {
             width: var(--nl-sidebar-w);
+            max-width: 88vw;
             background: var(--nl-surface);
             border-right: 1px solid var(--nl-border);
             display: flex;
@@ -60,7 +61,7 @@
         }
         #nl-sidebar.open { transform: translateX(0); }
         @media (min-width: 768px) {
-            #nl-sidebar { transform: translateX(0); position: sticky; }
+            #nl-sidebar { transform: translateX(0); position: sticky; top: 0; height: 100vh; }
         }
 
         .nl-sidebar-brand {
@@ -105,19 +106,25 @@
             margin-left: 0;
         }
         @media (min-width: 768px) {
-            #nl-main { margin-left: var(--nl-sidebar-w); }
+            #nl-main { margin-left: 0; }
         }
 
         /* ── Top Bar ─────────────────────────────────────────────────── */
         #nl-topbar {
-            height: 58px;
+            min-height: 58px;
             background: var(--nl-surface);
             border-bottom: 1px solid var(--nl-border);
             display: flex; align-items: center; justify-content: space-between;
-            padding: 0 1.4rem;
+            gap: .5rem;
+            padding: .5rem clamp(.65rem, 3vw, 1.4rem);
             position: sticky; top: 0; z-index: 100;
         }
-        .nl-topbar-title { font-size: .92rem; font-weight: 700; }
+        #nl-topbar > .d-flex:first-child { min-width: 0; }
+        #nl-topbar > .d-flex:last-child { flex-shrink: 0; }
+        .nl-topbar-title {
+            min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font-size: .92rem; font-weight: 700;
+        }
 
         /* ── XP Badge ────────────────────────────────────────────────── */
         .nl-xp-badge {
@@ -197,7 +204,7 @@
         /* ── AI Drawer ───────────────────────────────────────────────── */
         #ai-drawer {
             position: fixed; right: 0; bottom: 0; top: 58px;
-            width: 340px; background: var(--nl-surface);
+            width: min(340px, 100vw); background: var(--nl-surface);
             border-left: 1px solid var(--nl-border);
             display: flex; flex-direction: column;
             transform: translateX(100%);

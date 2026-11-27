@@ -14,6 +14,8 @@ return [
     */
 
     'name' => env('APP_NAME', 'Laravel'),
+    'school_name' => env('SCHOOL_NAME', env('APP_NAME', 'NeuroLearn School')),
+    'school_logo' => env('SCHOOL_LOGO'),
 
     /*
     |--------------------------------------------------------------------------

@@ -185,7 +185,8 @@
                         @forelse($payments as $payment)
                         @php
                             $balance = max(0, (float) $payment->amount_due - (float) $payment->amount_paid);
-                            $isComplete = in_array($payment->status, ['paid', 'successful'], true) || ((float) $payment->amount_due > 0 && $balance <= 0);
+                            $isComplete = (float) $payment->amount_due > 0 && $balance <= 0;
+                            $statusLabel = $isComplete ? 'Fully Paid' : ((float) $payment->amount_paid > 0 ? 'Partial Payment' : 'Unpaid');
                         @endphp
                         <tr class="hover:bg-slate-50/70">
                             <td class="py-3.5 px-6">
@@ -202,8 +203,8 @@
                             <td class="py-3.5 px-4 font-semibold {{ $balance > 0 ? 'text-rose-600' : 'text-emerald-700' }}">KES {{ number_format($balance) }}</td>
                             <td class="py-3.5 px-4 font-mono text-slate-600">{{ $payment->mpesa_receipt ?? '—' }}</td>
                             <td class="py-3.5 px-6 text-right">
-                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase {{ $isComplete ? 'bg-emerald-50 text-emerald-700' : ($payment->status === 'partial' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
-                                    {{ $isComplete ? 'Paid / Successful' : $payment->status }}
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase {{ $isComplete ? 'bg-emerald-50 text-emerald-700' : ((float) $payment->amount_paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
+                                    {{ $statusLabel }}
                                 </span>
                             </td>
                         </tr>

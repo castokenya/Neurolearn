@@ -48,6 +48,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/students/create', [AdminDashboardController::class, 'createStudent'])->name('students.create');
         Route::get('/students', [AdminDashboardController::class, 'students'])->name('students.index');
         Route::post('/students', [AdminDashboardController::class, 'storeStudent'])->name('students.store');
+        Route::get('/students/{student}/edit', [AdminDashboardController::class, 'editStudent'])->name('students.edit');
+        Route::put('/students/{student}', [AdminDashboardController::class, 'updateStudent'])->name('students.update');
+        Route::delete('/students/{student}', [AdminDashboardController::class, 'deleteStudent'])->name('students.destroy');
+        Route::get('/students/{student}', [AdminDashboardController::class, 'showStudent'])->name('students.show');
         Route::patch('/students/{student}/guardian', [AdminDashboardController::class, 'linkGuardian'])->name('students.guardian');
 
         // Teachers & Support Classes
@@ -86,6 +90,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/exams', [TeacherAcademicController::class, 'exams'])->name('exams.index');
         Route::post('/exams/preview', [TeacherAcademicController::class, 'previewExam'])->name('exams.preview');
         Route::post('/exams', [TeacherAcademicController::class, 'publishExam'])->name('exams.store');
+        Route::post('/exams/grade-one-iq', [TeacherAcademicController::class, 'publishGradeOneIqExam'])->name('exams.grade-one-iq');
+        Route::get('/exams/{exam}/pdf', [TeacherAcademicController::class, 'downloadExamPdf'])->name('exams.pdf');
         Route::post('/exams/{exam}/results', [TeacherAcademicController::class, 'storeResult'])->name('exams.results.store');
 
         Route::get('/activities', [TeacherAcademicController::class, 'activities'])->name('activities.index');

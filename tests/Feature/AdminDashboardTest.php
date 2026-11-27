@@ -23,7 +23,8 @@ class AdminDashboardTest extends TestCase
             ->actingAs($admin)
             ->get(route('admin.dashboard'));
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
     }
 
     public function test_admin_dashboard_displays_fee_totals_and_recent_payments(): void

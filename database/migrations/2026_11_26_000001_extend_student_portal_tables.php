@@ -20,10 +20,9 @@ return new class extends Migration
             $table->timestamp('completed_at')->nullable()->after('answers');
         });
 
-        // Add date_of_birth & picture_pin to students
+        // Add date_of_birth; visual_pin remains the canonical picture-login sequence.
         Schema::table('students', function (Blueprint $table) {
             $table->date('date_of_birth')->nullable()->after('admission_number');
-            $table->string('picture_pin')->nullable()->comment('e.g. star-rocket-cat')->change(); // already exists as visual_pin, add alias
         });
 
         // Gazette posts

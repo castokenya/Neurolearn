@@ -129,7 +129,7 @@ class SchoolNotificationService
                 'Amount paid: KES ' . number_format($amount, 2),
                 'M-Pesa receipt: ' . $payment->mpesa_receipt,
                 'Remaining balance: KES ' . number_format($balance, 2),
-                'Payment status: ' . ($balance <= 0 ? 'Paid / Successful' : 'Partial'),
+                'Payment status: ' . ($balance <= 0 ? 'Fully Paid' : ((float) $payment->amount_paid > 0 ? 'Partial Payment' : 'Unpaid')),
             ],
             'View fee payments',
             route('parent.fees.index'),

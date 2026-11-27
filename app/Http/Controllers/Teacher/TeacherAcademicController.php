@@ -16,6 +16,7 @@ use App\Services\DocumentExtractorService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Illuminate\Validation\ValidationException;
 
@@ -110,6 +111,7 @@ class TeacherAcademicController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'subject' => 'nullable|string|max:255',
             'class_id' => 'required|integer',
             'document' => 'required|file|mimes:pdf,docx,pptx|max:20480',
         ]);
@@ -132,6 +134,7 @@ class TeacherAcademicController extends Controller
         $students = $this->assignedStudents()->with('user')->orderBy('admission_number')->get();
         $preview = [
             'title' => $validated['title'],
+            'subject' => $validated['subject'] ?? '',
             'class_id' => $class->id,
             'instructions' => $text,
             'questions' => $questions,
@@ -144,41 +147,230 @@ class TeacherAcademicController extends Controller
     {
         $validated = $request->validate([
             'title' => 'required|string|max:255',
+            'subject' => 'nullable|string|max:255',
             'class_id' => 'required|integer',
             'literal_instructions' => 'required|string|max:30000',
-            'questions' => 'required|array|min:1',
+            'questions' => 'required|array|min:1|max:40',
             'questions.*.question_text' => 'required|string|max:5000',
+            'questions.*.question_type' => 'nullable|in:mcq,true_false,matching,fill_blank',
+            'questions.*.question_image' => 'nullable|image|mimes:jpg,jpeg,png|max:300|dimensions:max_width=2000,max_height=2000',
             'questions.*.options_text' => 'nullable|string|max:5000',
+            'questions.*.option_a' => 'nullable|string|max:1000',
+            'questions.*.option_b' => 'nullable|string|max:1000',
+            'questions.*.option_c' => 'nullable|string|max:1000',
+            'questions.*.option_d' => 'nullable|string|max:1000',
             'questions.*.correct_answer' => 'nullable|string|max:2000',
             'questions.*.points' => 'required|integer|min:1|max:10000',
         ]);
         $class = $this->assignedClasses()->findOrFail($validated['class_id']);
 
-        DB::transaction(function () use ($validated, $class) {
+        DB::transaction(function () use ($validated, $class, $request) {
             $exam = Exam::create([
                 'title' => $validated['title'],
+                'subject' => $validated['subject'] ?? null,
                 'class_id' => $class->id,
                 'literal_instructions' => $validated['literal_instructions'],
+                'is_published' => true,
             ]);
 
-            foreach ($validated['questions'] as $question) {
-                $options = collect(preg_split('/\r\n|\r|\n/', $question['options_text'] ?? ''))
+            foreach ($validated['questions'] as $questionIndex => $question) {
+                $options = collect([
+                    $question['option_a'] ?? null,
+                    $question['option_b'] ?? null,
+                    $question['option_c'] ?? null,
+                    $question['option_d'] ?? null,
+                ])->filter(fn ($option) => $option !== null && trim($option) !== '')
+                    ->values();
+
+                if ($options->isEmpty()) {
+                    $options = collect(preg_split('/\r\n|\r|\n/', $question['options_text'] ?? ''))
                     ->map(fn ($option) => trim($option))
                     ->filter()
-                    ->values()
-                    ->all();
+                    ->values();
+                }
+
+                $questionType = $question['question_type'] ?? ($options->isEmpty() ? 'fill_blank' : 'mcq');
+                $correctAnswer = $question['correct_answer'] ?? null;
+                if (in_array($questionType, ['mcq', 'true_false', 'matching'], true)
+                    && ($options->count() < 2 || !$options->contains($correctAnswer))) {
+                    throw ValidationException::withMessages([
+                        'questions' => 'Choose a correct answer from the options provided for each choice or matching question.',
+                    ]);
+                }
+
+                $image = $request->file("questions.{$questionIndex}.question_image");
 
                 ExamQuestion::create([
                     'exam_id' => $exam->id,
                     'question_text' => $question['question_text'],
-                    'options' => $options ?: null,
-                    'correct_answer' => $question['correct_answer'] ?: null,
+                    'question_type' => $questionType,
+                    'question_image' => $image
+                        ? 'data:' . $image->getMimeType() . ';base64,' . base64_encode($image->getContent())
+                        : null,
+                    'options' => $options->isNotEmpty() ? $options->all() : null,
+                    'correct_answer' => $correctAnswer ?: null,
                     'points' => $question['points'],
                 ]);
             }
         });
 
         return redirect()->route('teacher.exams.index')->with('success', 'Exam published for the selected class.');
+    }
+
+    public function publishGradeOneIqExam(Request $request)
+    {
+        $validated = $request->validate([
+            'class_id' => 'required|integer',
+        ]);
+        $class = $this->assignedClasses()->findOrFail($validated['class_id']);
+
+        DB::transaction(function () use ($class) {
+            $exam = Exam::create([
+                'title' => 'Grade 1 IQ & Reasoning Exam',
+                'subject' => 'IQ & Reasoning',
+                'class_id' => $class->id,
+                'literal_instructions' => 'Read each question carefully. Choose one answer, mark True or False, match the item, or write your answer on the line.',
+                'is_published' => true,
+            ]);
+
+            foreach ($this->gradeOneIqQuestions() as $question) {
+                ExamQuestion::create(['exam_id' => $exam->id, ...$question]);
+            }
+        });
+
+        return redirect()->route('teacher.exams.index')->with('success', 'The 20-question Grade 1 IQ exam was published.');
+    }
+
+    public function downloadExamPdf(Exam $exam)
+    {
+        abort_unless($this->assignedClasses()->whereKey($exam->class_id)->exists(), 404);
+        $exam->load(['schoolClass', 'questions']);
+
+        $logoData = null;
+        $configuredLogo = config('app.school_logo');
+        if (is_string($configuredLogo) && $configuredLogo !== '') {
+            $publicRoot = realpath(public_path());
+            $logoPath = realpath(public_path($configuredLogo));
+            if ($publicRoot && $logoPath && str_starts_with($logoPath, $publicRoot . DIRECTORY_SEPARATOR)
+                && is_file($logoPath) && filesize($logoPath) <= 1024 * 1024) {
+                $imageInfo = getimagesize($logoPath);
+                if ($imageInfo && in_array($imageInfo['mime'], ['image/jpeg', 'image/png'], true)) {
+                    $logoData = 'data:' . $imageInfo['mime'] . ';base64,' . base64_encode(file_get_contents($logoPath));
+                }
+            }
+        }
+
+        $dompdf = new \Dompdf\Dompdf(new \Dompdf\Options([
+            'defaultFont' => 'DejaVu Sans',
+            'isRemoteEnabled' => false,
+            'isPhpEnabled' => false,
+            'isHtml5ParserEnabled' => true,
+        ]));
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->loadHtml(view('teacher.exam-pdf', [
+            'exam' => $exam,
+            'schoolName' => config('app.school_name'),
+            'logoData' => $logoData,
+        ])->render(), 'UTF-8');
+        $dompdf->render();
+        $dompdf->getCanvas()->page_text(
+            485,
+            820,
+            'Page {PAGE_NUM} of {PAGE_COUNT}',
+            $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'normal'),
+            8,
+            [0.35, 0.39, 0.45]
+        );
+        $pdf = $dompdf->output();
+
+        if (strlen($pdf) >= 20 * 1024 * 1024) {
+            abort(422, 'This exam PDF exceeds the 20 MB print limit. Reduce the number or size of question images.');
+        }
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . Str::slug($exam->title) . '.pdf"',
+            'Content-Length' => (string) strlen($pdf),
+        ]);
+    }
+
+    private function gradeOneIqQuestions(): array
+    {
+        $picture = '<svg xmlns="http://www.w3.org/2000/svg" width="520" height="100" viewBox="0 0 520 100"><circle cx="55" cy="50" r="28" fill="#ef4444"/><rect x="132" y="22" width="56" height="56" fill="#3b82f6"/><circle cx="265" cy="50" r="28" fill="#ef4444"/><rect x="342" y="22" width="56" height="56" fill="#3b82f6"/><text x="445" y="62" font-size="38" font-family="sans-serif" fill="#334155">?</text></svg>';
+        $pictureData = 'data:image/svg+xml;base64,' . base64_encode($picture);
+        $mcq = fn (string $text, array $options, string $answer, ?string $image = null) => [
+            'question_text' => $text,
+            'question_type' => 'mcq',
+            'question_image' => $image,
+            'options' => $options,
+            'correct_answer' => $answer,
+            'points' => 1,
+        ];
+
+        return [
+            $mcq('Look at the shape pattern: circle, triangle, circle, triangle. What comes next?', ['Circle', 'Triangle', 'Square', 'Star'], 'Circle'),
+            $mcq('Which number comes next? 1, 2, 3, __', ['2', '3', '4', '5'], '4'),
+            $mcq('Which shape has three sides?', ['Circle', 'Square', 'Triangle', 'Oval'], 'Triangle'),
+            $mcq('What color is a ripe banana?', ['Blue', 'Yellow', 'Purple', 'Green'], 'Yellow'),
+            $mcq('Which one does not belong with the fruits?', ['Apple', 'Pear', 'Carrot', 'Banana'], 'Carrot'),
+            $mcq('A bird has wings. Pip is a bird. What does Pip have?', ['Wheels', 'Wings', 'Fins', 'Leaves'], 'Wings'),
+            $mcq('Which shape completes the picture pattern?', ['Red circle', 'Blue square', 'Green triangle', 'Yellow star'], 'Red circle', $pictureData),
+            $mcq('Which number is the smallest?', ['7', '2', '5', '9'], '2'),
+            $mcq('What day comes after Monday?', ['Sunday', 'Tuesday', 'Friday', 'Saturday'], 'Tuesday'),
+            $mcq('Which animal lives in water?', ['Fish', 'Cat', 'Horse', 'Chicken'], 'Fish'),
+            $mcq('Which shape has no corners?', ['Triangle', 'Square', 'Circle', 'Rectangle'], 'Circle'),
+            $mcq('You put on your shoes before you go outside. What do you do first?', ['Take a nap', 'Put on your shoes', 'Eat dinner', 'Go to bed'], 'Put on your shoes'),
+            $mcq('Which group has only things you can wear?', ['Hat, socks, shirt', 'Cup, plate, spoon', 'Book, pen, bag', 'Ball, bat, goal'], 'Hat, socks, shirt'),
+            $mcq('Which number is one more than 6?', ['5', '6', '7', '8'], '7'),
+            [
+                'question_text' => 'True or False: A square has four sides.',
+                'question_type' => 'true_false',
+                'question_image' => null,
+                'options' => ['True', 'False'],
+                'correct_answer' => 'True',
+                'points' => 1,
+            ],
+            [
+                'question_text' => 'True or False: A fish can ride a bicycle.',
+                'question_type' => 'true_false',
+                'question_image' => null,
+                'options' => ['True', 'False'],
+                'correct_answer' => 'False',
+                'points' => 1,
+            ],
+            [
+                'question_text' => 'Matching: Match the round shape to its name.',
+                'question_type' => 'matching',
+                'question_image' => null,
+                'options' => ['A. Circle', 'B. Triangle', 'C. Square', 'D. Star'],
+                'correct_answer' => 'A. Circle',
+                'points' => 1,
+            ],
+            [
+                'question_text' => 'Matching: Match the number of legs on a cat to the correct number.',
+                'question_type' => 'matching',
+                'question_image' => null,
+                'options' => ['A. Two', 'B. Three', 'C. Four', 'D. Five'],
+                'correct_answer' => 'C. Four',
+                'points' => 1,
+            ],
+            [
+                'question_text' => 'Fill in the blank: 2, 4, 6, __',
+                'question_type' => 'fill_blank',
+                'question_image' => null,
+                'options' => null,
+                'correct_answer' => '8',
+                'points' => 1,
+            ],
+            [
+                'question_text' => 'Fill in the blank: The sun looks __ in the sky.',
+                'question_type' => 'fill_blank',
+                'question_image' => null,
+                'options' => null,
+                'correct_answer' => 'yellow',
+                'points' => 1,
+            ],
+        ];
     }
 
     public function storeResult(Request $request, Exam $exam)

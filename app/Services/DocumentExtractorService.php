@@ -88,7 +88,13 @@ class DocumentExtractorService
 
         $parser = new \Smalot\PdfParser\Parser();
 
-        return $this->requireExtractedText($parser->parseFile($path)->getText());
+        try {
+            $text = $parser->parseFile($path)->getText();
+        } catch (\Exception $exception) {
+            throw new RuntimeException('The PDF could not be read. Upload an unencrypted, readable PDF.', 0, $exception);
+        }
+
+        return $this->requireExtractedText($text);
     }
 
     private function xmlText(string $xml): string

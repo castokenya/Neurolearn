@@ -29,7 +29,7 @@
     </div>
 
     <!-- Invoices Table -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+    <div class="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
         <h2 class="text-sm font-bold text-slate-900 mb-4">Fee Invoices & Receipts</h2>
 
         <table class="w-full text-left border-collapse text-xs">
@@ -48,7 +48,10 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse($invoices as $invoice)
                 @php $balance = max(0, $invoice->amount_due - $invoice->amount_paid); @endphp
-                @php $isComplete = in_array($invoice->status, ['paid', 'successful'], true) || ((float) $invoice->amount_due > 0 && $balance <= 0); @endphp
+                @php
+                    $isComplete = (float) $invoice->amount_due > 0 && $balance <= 0;
+                    $statusLabel = $isComplete ? 'Fully Paid' : ((float) $invoice->amount_paid > 0 ? 'Partial Payment' : 'Unpaid');
+                @endphp
                 <tr>
                     <td class="py-3 pr-4 font-semibold text-slate-900">{{ $invoice->student->user->name }}</td>
                     <td class="py-3 pr-4 text-slate-600">{{ $invoice->term }}</td>
@@ -66,8 +69,8 @@
                         @endif
                     </td>
                     <td class="py-3">
-                        <span class="px-2.5 py-1 rounded-full font-semibold {{ $isComplete ? 'bg-emerald-50 text-emerald-700' : ($invoice->status === 'partial' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
-                            {{ $isComplete ? 'Paid / Successful' : ucfirst($invoice->status) }}
+                        <span class="px-2.5 py-1 rounded-full font-semibold {{ $isComplete ? 'bg-emerald-50 text-emerald-700' : ((float) $invoice->amount_paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
+                            {{ $statusLabel }}
                         </span>
                     </td>
                     <td class="py-3">
@@ -91,7 +94,8 @@
                         @if($invoice->checkout_request_id && !$invoice->mpesa_receipt)
                         <button type="button" class="mt-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
                             data-mpesa-status-url="{{ route('parent.fees.mpesa.status', $invoice) }}"
-                            data-mpesa-status-note>
+                            data-mpesa-status-note
+                            aria-label="Refresh payment status">
                             Refresh payment status
                         </button>
                         <span class="block text-xs text-slate-500" aria-live="polite" data-mpesa-status-message></span>
@@ -108,33 +112,45 @@
     </div>
 
     <script>
-        document.querySelectorAll('[data-mpesa-status-url]').forEach((button) => {
-            button.addEventListener('click', async () => {
-                const message = button.parentElement.querySelector('[data-mpesa-status-message]');
-                button.disabled = true;
-                message.textContent = 'Checking payment status...';
+        const pendingStatusButtons = [...document.querySelectorAll('[data-mpesa-status-url]')];
+        let checkingStatus = false;
+        async function refreshPaymentStatus(button, manual = false) {
+            if (checkingStatus) return false;
+            checkingStatus = true;
+            const message = button.parentElement.querySelector('[data-mpesa-status-message]');
+            button.disabled = true;
+            if (manual) message.textContent = 'Checking payment status...';
 
-                try {
-                    const response = await fetch(button.dataset.mpesaStatusUrl, {
-                        headers: { 'Accept': 'application/json' },
-                    });
-                    if (!response.ok) {
-                        throw new Error('Unable to check status');
-                    }
-
-                    const payment = await response.json();
-                    if (payment.complete || payment.mpesa_receipt) {
-                        window.location.reload();
-                        return;
-                    }
-                    message.textContent = 'Payment is still pending. Refresh again in a moment.';
-                } catch (error) {
-                    message.textContent = 'Could not check the payment status. Please try again.';
-                } finally {
-                    button.disabled = false;
+            try {
+                const response = await fetch(button.dataset.mpesaStatusUrl, {
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                });
+                if (!response.ok) throw new Error('Unable to check status');
+                const payment = await response.json();
+                if (payment.complete || payment.mpesa_receipt) {
+                    window.location.reload();
+                    return true;
                 }
-            });
+                if (manual) message.textContent = 'Payment is still pending. We will keep checking automatically.';
+            } catch (error) {
+                message.textContent = 'Could not check the payment status. Please try again.';
+                console.error(error);
+            } finally {
+                button.disabled = false;
+                checkingStatus = false;
+            }
+            return false;
+        }
+
+        pendingStatusButtons.forEach((button) => {
+            button.addEventListener('click', () => refreshPaymentStatus(button, true));
         });
+        if (pendingStatusButtons.length) {
+            window.setInterval(() => {
+                if (!document.hidden && !checkingStatus) refreshPaymentStatus(pendingStatusButtons[0]);
+            }, 4000);
+        }
     </script>
 
 </x-portal-layout>

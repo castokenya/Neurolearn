@@ -140,6 +140,7 @@
             @if(in_array($type, ['chess', 'strategy', 'board']))
             <div id="chess-instructions-{{ $challenge->id }}" class="mb-2" style="font-size:.82rem;color:#374151;line-height:1.6">
                 White moves first. Take turns on this device: choose your own piece, then choose a highlighted legal square.
+                You can use the keyboard too: focus the board, move with the arrow keys, press Enter or Space to select, and Escape to cancel.
                 Pawns promote to a queen. There is no timer.
             </div>
             <div class="d-flex justify-content-end mb-2">
@@ -201,6 +202,7 @@
         <div class="mb-3">
             <div id="hint-display-{{ $challenge->id }}"
                 class="{{ $hintLevel === 0 ? 'd-none' : '' }} p-3 rounded-3 mb-2"
+                role="status" aria-live="polite"
                 style="background:#e8eff7;border:1.5px solid #a8c4e0;font-size:.84rem;color:#2d4a6a">
                 @if($hintLevel > 0)
                 <strong>Hint {{ $hintLevel }}:</strong> {{ $hints[$hintLevel - 1] ?? '' }}
@@ -403,7 +405,9 @@
                     btn.disabled = false;
                     btnText.textContent = `Get Hint ${data.hint_level + 1} of ${data.max_hints}`;
                 }
-            } catch (e) {
+            } catch {
+                display.classList.remove('d-none');
+                display.textContent = 'Could not load a hint right now. Please try again.';
                 btn.disabled = false;
                 btnText.textContent = prevLabel;
             }

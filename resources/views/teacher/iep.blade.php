@@ -1,4 +1,5 @@
 <x-portal-layout title="IEP Milestones — Teacher" header="Individualized Education Plan (IEP) Milestones">
+    @include('teacher.partials.feedback')
 
     <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
         <h2 class="text-sm font-bold text-slate-900">Add New IEP Milestone</h2>

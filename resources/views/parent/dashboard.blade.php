@@ -45,7 +45,7 @@
                 </span>
             </div>
 
-            <div class="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 text-xs">
                 <div class="p-3 rounded-xl bg-slate-50">
                     <span class="text-slate-400 block text-[11px]">Today's Status</span>
                     <span class="font-semibold text-slate-800">
@@ -62,6 +62,17 @@
                     <span class="text-slate-400 block text-[11px]">XP & Streak</span>
                     <span class="font-semibold text-indigo-700">{{ $child->points }} XP &bull; {{ $child->streak_days }}d</span>
                 </div>
+                <div class="p-3 rounded-xl bg-slate-50">
+                    <span class="text-slate-400 block text-[11px]">Fee Balance</span>
+                    <span class="font-semibold text-slate-800">
+                        @if($feeSummaryByStudent->has($child->id))
+                        KES {{ number_format($feeSummaryByStudent[$child->id]['balance']) }}
+                        <span class="block text-[10px]">{{ $feeSummaryByStudent[$child->id]['status'] }}</span>
+                        @else
+                        No invoice
+                        @endif
+                    </span>
+                </div>
             </div>
         </div>
         @empty
@@ -70,6 +81,45 @@
         </div>
         @endforelse
     </div>
+
+    @if($pendingPayments->isNotEmpty())
+    <div role="status" class="rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-xs text-indigo-800" data-payment-refresh-status>
+        Checking for payment confirmations. Your fee balances will update automatically.
+    </div>
+    <div hidden aria-hidden="true">
+        @foreach($pendingPayments as $payment)
+        <span data-fee-status-url="{{ route('parent.fees.mpesa.status', $payment) }}"></span>
+        @endforeach
+    </div>
+    <script>
+        let checkingFees = false;
+        const checkPendingFees = async () => {
+            if (checkingFees || document.hidden) return;
+            checkingFees = true;
+            try {
+                const requests = [...document.querySelectorAll('[data-fee-status-url]')].map(async (item) => {
+                    const response = await fetch(item.dataset.feeStatusUrl, {
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) throw new Error('Unable to refresh fee status');
+                    return response.json();
+                });
+                const payments = await Promise.all(requests);
+                if (payments.some((payment) => payment.complete || payment.mpesa_receipt)) {
+                    window.location.reload();
+                }
+            } catch (error) {
+                const message = document.querySelector('[data-payment-refresh-status]');
+                message.textContent = 'Payment status is temporarily unavailable. We will keep checking automatically.';
+                console.error(error);
+            } finally {
+                checkingFees = false;
+            }
+        };
+        window.setInterval(checkPendingFees, 4000);
+    </script>
+    @endif
 
     <!-- Recent Teacher Pulses -->
     <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">

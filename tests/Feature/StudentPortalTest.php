@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Activity;
+use App\Models\Club;
+use App\Models\ClubChallenge;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
@@ -71,6 +73,7 @@ class StudentPortalTest extends TestCase
             ->get(route('student.activities'))
             ->assertOk()
             ->assertSee('Chess Practice')
+            ->assertSee('use the arrow keys to move')
             ->assertSee('id="chess-board"', false)
             ->assertSee('Picture sequence')
             ->assertSee('Put the three pictures in order.');
@@ -111,6 +114,49 @@ class StudentPortalTest extends TestCase
             'title' => 'A day at chess club',
             'status' => 'pending',
         ]);
+    }
+
+    public function test_chess_club_shows_playable_board_and_progressive_hints(): void
+    {
+        $student = $this->createStudent();
+        $club = Club::create([
+            'name' => 'Chess & Strategy',
+            'category' => 'Games',
+            'description' => 'A calm place to learn chess.',
+        ]);
+        $club->students()->attach($student->id);
+        $challenge = ClubChallenge::create([
+            'club_id' => $club->id,
+            'title' => 'First Chess Moves',
+            'description' => 'Practice a move with a partner.',
+            'challenge_type' => 'chess',
+            'rules_text' => "Choose one piece.\nMove to a highlighted square.",
+            'hint_steps' => ['Look near the middle.', 'Think about how the pieces move.', 'Take one move at a time.'],
+        ]);
+
+        $this->actingAs($student->user)
+            ->get(route('student.clubs.show', $club))
+            ->assertOk()
+            ->assertSee('Local two-player chess')
+            ->assertSee('Reset Board')
+            ->assertSee('Read instructions aloud')
+            ->assertSee('focus the board, move with the arrow keys')
+            ->assertSee('How to Do This')
+            ->assertSee('data-chessboard-id="' . $challenge->id . '"', false);
+
+        $this->postJson(route('student.clubs.hint', $challenge))
+            ->assertOk()
+            ->assertJson([
+                'hint' => 'Look near the middle.',
+                'hint_level' => 1,
+                'max_hints' => 3,
+            ]);
+        $this->postJson(route('student.clubs.hint', $challenge))
+            ->assertOk()
+            ->assertJson([
+                'hint' => 'Think about how the pieces move.',
+                'hint_level' => 2,
+            ]);
     }
 
     private function createStudent(

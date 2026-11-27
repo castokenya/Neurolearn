@@ -71,15 +71,15 @@
             </div>
         </div>
 
-        <!-- Right Card: Create Support Class Stream -->
+        <!-- Right Card: Update Support Class Stream -->
         <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
             <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
                     <i class="bi bi-collection-fill"></i>
                 </span>
                 <div>
-                    <h2 class="text-sm font-bold text-slate-900">Create Support Class Stream</h2>
-                    <p class="text-[11px] text-slate-500">Group learners by support tier and assign a lead educator</p>
+                    <h2 class="text-sm font-bold text-slate-900">Update Support Class Stream</h2>
+                    <p class="text-[11px] text-slate-500">Choose a class stream to update its support tier and lead educator</p>
                 </div>
             </div>
 
@@ -87,30 +87,45 @@
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Class Stream Name *</label>
-                    <input type="text" name="name" required placeholder="e.g., STEM Deep-Dive A"
-                        class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none">
+                    <select id="class_stream_id" name="class_stream_id" required
+                        class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                        @disabled($classes->isEmpty())>
+                        @if($classes->isEmpty())
+                        <option value="">No active class streams available</option>
+                        @else
+                        <option value="" disabled @selected(!old('class_stream_id'))>Select Class Stream</option>
+                        @foreach($classes->sortBy('name') as $classStream)
+                        <option value="{{ $classStream->id }}" @selected((string) old('class_stream_id') === (string) $classStream->id)>
+                            {{ $classStream->name }}
+                        </option>
+                        @endforeach
+                        @endif
+                    </select>
+                    @error('class_stream_id')
+                    <p class="mt-1 text-[11px] text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Support Tier *</label>
-                        <select name="support_tier" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none">
+                        <label for="support_tier" class="block text-xs font-semibold text-slate-700 mb-1">Support Tier *</label>
+                        <select id="support_tier" name="support_tier" required class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none">
                             <option value="Twice-Exceptional (2e)">Twice-Exceptional (2e)</option>
                             <option value="Structured Visual Support">Structured Visual Support</option>
                             <option value="Sensory Foundation">Sensory Foundation</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Assign Lead Teacher</label>
-                        <select name="teacher_id" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none">
+                        <label for="teacher_id" class="block text-xs font-semibold text-slate-700 mb-1">Assign Lead Teacher</label>
+                        <select id="teacher_id" name="teacher_id" class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none">
                             <option value="">-- Unassigned --</option>
                             @foreach($teachers as $teacher)
-                            <option value="{{ $teacher->id }}">{{ $teacher->name }}</option>
+                            <option value="{{ $teacher->id }}" @selected((string) old('teacher_id') === (string) $teacher->id)>{{ $teacher->name }}</option>
                             @endforeach
                         </select>
                     </div>
                 </div>
-                <button type="submit" class="px-4 py-2.5 bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold rounded-xl transition">
-                    Create Class Stream
+                <button type="submit" @disabled($classes->isEmpty()) class="px-4 py-2.5 bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold rounded-xl transition disabled:cursor-not-allowed disabled:opacity-50">
+                    Update Class Stream
                 </button>
             </form>
 

@@ -6,7 +6,7 @@
 
     @forelse($exams as $exam)
     @php
-        $result = $exam->relations['results']->first();
+        $result = $exam->results->first();
         $taken  = $result !== null;
         $total  = $exam->questions->sum('points') ?: 1;
         $pct    = $taken ? min(100, round($result->score / $total * 100)) : 0;

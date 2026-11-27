@@ -8,11 +8,9 @@
             * { animation: none !important; transition: none !important; }
         }
     </style>
-    @if($errors->any())
-    <div class="no-print p-4 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-800">
-        <ul class="list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    <div class="no-print">
+        @include('teacher.partials.feedback')
     </div>
-    @endif
     <form method="GET" action="{{ route('teacher.reports.index') }}" class="no-print bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end text-xs">
             <label class="space-y-1">

@@ -31,8 +31,8 @@
             style="background:#f5f6f2;color:#374151;font-size:.86rem;line-height:1.7">
             <strong>Three steps:</strong>
             <ol class="mb-0 mt-1 ps-4">
-                <li>Choose a piece that matches the turn shown below the board.</li>
-                <li>Choose a highlighted square to move the piece.</li>
+                <li>Choose a piece that matches the turn shown below the board, then choose a highlighted square.</li>
+                <li>With a keyboard, use the arrow keys to move and Enter or Space to select a square.</li>
                 <li>Read the next step. You can undo a move or start again at any time.</li>
             </ol>
         </div>

@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import { Chessboard, BORDER_TYPE, INPUT_EVENT_TYPE } from 'cm-chessboard';
 import { Markers, MARKER_TYPE } from 'cm-chessboard/src/extensions/markers/Markers.js';
+import { Accessibility } from 'cm-chessboard/src/extensions/accessibility/Accessibility.js';
 import piecesUrl from 'cm-chessboard/assets/pieces/standard.svg?url';
 import markersUrl from 'cm-chessboard/assets/extensions/markers/markers.svg?url';
 import 'cm-chessboard/assets/chessboard.css';
@@ -51,14 +52,24 @@ function createChessGame(container) {
             showCoordinates: true,
             pieces: { file: piecesUrl },
         },
-        extensions: [{
-            class: Markers,
-            props: { autoMarkers: null, sprite: markersUrl },
-        }],
+        extensions: [
+            {
+                class: Markers,
+                props: { autoMarkers: null, sprite: markersUrl },
+            },
+            {
+                class: Accessibility,
+                props: {
+                    movePieceForm: false,
+                    boardAsTable: false,
+                    piecesAsList: false,
+                    keyboardMoveInput: true,
+                },
+            },
+        ],
     });
 
     let legalMoves = [];
-    let pendingMove = null;
 
     function clearMoveMarkers() {
         board.removeMarkers(MARKER_TYPE.dot);
@@ -72,7 +83,6 @@ function createChessGame(container) {
     function reset() {
         game.reset();
         legalMoves = [];
-        pendingMove = null;
         clearMoveMarkers();
         board.setPosition(game.fen());
         setStatus('New game started. Step 1: White to move. Choose a white piece.');
@@ -81,7 +91,6 @@ function createChessGame(container) {
     board.enableMoveInput((event) => {
         if (event.type === INPUT_EVENT_TYPE.moveInputStarted) {
             clearMoveMarkers();
-            pendingMove = null;
 
             if (game.isGameOver()) {
                 setStatus('The game has ended. Reset the board to play again.');
@@ -118,22 +127,21 @@ function createChessGame(container) {
                 return false;
             }
 
-            pendingMove = game.move({
+            const move = game.move({
                 from: legalMove.from,
                 to: legalMove.to,
                 promotion: 'q',
             });
+            clearMoveMarkers();
+            legalMoves = [];
+            setStatus(statusAfterMove(game, move));
             return true;
         }
 
         if (event.type === INPUT_EVENT_TYPE.moveInputFinished) {
             clearMoveMarkers();
-            if (pendingMove) {
-                setStatus(statusAfterMove(game, pendingMove));
-                board.setPosition(game.fen());
-                pendingMove = null;
-                legalMoves = [];
-            }
+            board.setPosition(game.fen());
+            legalMoves = [];
         }
     });
 

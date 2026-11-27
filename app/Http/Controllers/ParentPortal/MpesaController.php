@@ -87,18 +87,19 @@ class MpesaController extends Controller
         );
 
         $balance = max(0, (float) $feePayment->amount_due - (float) $feePayment->amount_paid);
+        $fullyPaid = (float) $feePayment->amount_due > 0 && $balance <= 0;
+        $partialPayment = (float) $feePayment->amount_paid > 0 && !$fullyPaid;
+        $statusLabel = $fullyPaid ? 'Fully Paid' : ($partialPayment ? 'Partial Payment' : 'Unpaid');
 
         return response()->json([
             'status' => $feePayment->status,
-            'status_label' => in_array($feePayment->status, ['paid', 'successful'], true)
-                ? 'Paid / Successful'
-                : ucfirst($feePayment->status),
+            'status_label' => $statusLabel,
+            'amount_due' => (float) $feePayment->amount_due,
             'amount_paid' => (float) $feePayment->amount_paid,
             'balance' => $balance,
             'mpesa_receipt' => $feePayment->mpesa_receipt,
-            'complete' => in_array($feePayment->status, ['paid', 'successful'], true)
-                || ((float) $feePayment->amount_due > 0 && $balance <= 0),
-        ]);
+            'complete' => $fullyPaid,
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function callback(Request $request, SchoolNotificationService $notifications): JsonResponse

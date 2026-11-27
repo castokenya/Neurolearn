@@ -153,7 +153,10 @@ class MpesaAndStudyHelperTest extends TestCase
         $this->postJson(route('mpesa.callback'), $callback)->assertOk();
         Mail::assertSent(ParentNotificationMail::class, 1);
         Mail::assertSent(ParentNotificationMail::class, fn ($mail) => $mail->hasTo($parent->email)
-            && in_array('M-Pesa receipt: QK123ABC', $mail->lines, true));
+            && in_array('Amount paid: KES 900.00', $mail->lines, true)
+            && in_array('M-Pesa receipt: QK123ABC', $mail->lines, true)
+            && in_array('Remaining balance: KES 1,000.00', $mail->lines, true)
+            && in_array('Payment status: Partial', $mail->lines, true));
 
         $this->assertDatabaseHas('fee_payments', [
             'id' => $fee->id,
@@ -183,6 +186,8 @@ class MpesaAndStudyHelperTest extends TestCase
         $secondCallback['Body']['stkCallback']['CallbackMetadata']['Item'][1]['Value'] = 'QK789XYZ';
         $this->postJson(route('mpesa.callback'), $secondCallback)->assertOk();
         Mail::assertSent(ParentNotificationMail::class, 2);
+        Mail::assertSent(ParentNotificationMail::class, fn ($mail) => $mail->hasTo($parent->email)
+            && in_array('Payment status: Paid / Successful', $mail->lines, true));
 
         $this->assertDatabaseHas('fee_payments', [
             'id' => $fee->id,

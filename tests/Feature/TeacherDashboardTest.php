@@ -28,6 +28,11 @@ class TeacherDashboardTest extends TestCase
         ] as $routeName) {
             $this->get(route($routeName))->assertOk();
         }
+
+        $this->get(route('teacher.dashboard'))
+            ->assertOk()
+            ->assertSee('aria-label="Open navigation"', false)
+            ->assertSee('aria-label="Close navigation"', false);
     }
 
     public function test_teacher_login_does_not_redirect_to_an_admin_intended_url(): void

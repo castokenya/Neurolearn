@@ -1,9 +1,5 @@
 <x-portal-layout title="Class Roll-Call — Teacher" header="Bulk Attendance & Sensory Roll-Call">
-    @if($errors->any())
-    <div class="p-4 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-800">
-        <ul class="list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-    </div>
-    @endif
+    @include('teacher.partials.feedback')
     <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <form method="GET" action="{{ route('teacher.attendance.index') }}" class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end text-xs">
             <label class="space-y-1">

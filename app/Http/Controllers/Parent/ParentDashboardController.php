@@ -47,6 +47,22 @@ class ParentDashboardController extends Controller
 
         $invoices    = FeePayment::whereIn('student_id', $studentIds)->get();
         $feeBalance  = max(0, $invoices->sum('amount_due') - $invoices->sum('amount_paid'));
+        $feeSummaryByStudent = $invoices->groupBy('student_id')->map(function ($payments) {
+            $amountDue = $payments->sum('amount_due');
+            $amountPaid = $payments->sum('amount_paid');
+            $balance = max(0, $amountDue - $amountPaid);
+
+            return [
+                'balance' => $balance,
+                'status' => $amountDue > 0 && $balance <= 0
+                    ? 'Fully Paid'
+                    : ($amountPaid > 0 ? 'Partial Payment' : 'Unpaid'),
+            ];
+        });
+        $pendingPayments = FeePayment::whereIn('student_id', $studentIds)
+            ->whereNotNull('checkout_request_id')
+            ->whereNull('mpesa_receipt')
+            ->get(['id']);
         $unreadCount = StudentProgressLog::whereIn('student_id', $studentIds)
             ->whereNotNull('teacher_note')
             ->whereNull('parent_reply')
@@ -58,6 +74,8 @@ class ParentDashboardController extends Controller
             'recentPulses',
             'activeIepCount',
             'feeBalance',
+            'feeSummaryByStudent',
+            'pendingPayments',
             'unreadCount'
         ));
     }

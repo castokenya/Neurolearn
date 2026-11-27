@@ -1,9 +1,5 @@
 <x-portal-layout title="Classroom Activities — Teacher" header="Classroom Activities">
-    @if($errors->any())
-    <div class="p-4 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-800">
-        <ul class="list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-    </div>
-    @endif
+    @include('teacher.partials.feedback')
     <form method="POST" action="{{ route('teacher.activities.store') }}" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
         @csrf
         <div>

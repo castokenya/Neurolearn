@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Activity;
 use App\Models\Exam;
 use App\Models\ExamQuestion;
+use App\Models\IepMilestone;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
@@ -52,6 +53,97 @@ class TeacherAcademicModulesTest extends TestCase
         ])->assertSessionHasErrors('attendance');
 
         $this->assertDatabaseMissing('attendances', ['student_id' => $otherStudent->id]);
+    }
+
+    public function test_teacher_can_create_and_update_assigned_learner_milestones(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $otherTeacher = User::factory()->create(['role' => 'teacher']);
+        $class = $this->createClassWithLearner($teacher);
+        $otherClass = $this->createClassWithLearner($otherTeacher, 'NLH-2026-904');
+        $student = $class->students->first();
+        $otherStudent = $otherClass->students->first();
+
+        $this->actingAs($teacher)
+            ->post(route('teacher.iep.store'), [
+                'student_id' => $student->id,
+                'domain' => 'Communication',
+                'goal_title' => 'Request a sensory break',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $milestone = IepMilestone::where('student_id', $student->id)->firstOrFail();
+        $this->patch(route('teacher.iep.update', $milestone), [
+            'progress_percent' => 100,
+            'status' => 'in_progress',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('iep_milestones', [
+            'id' => $milestone->id,
+            'progress_percent' => 100,
+            'status' => 'achieved',
+        ]);
+
+        $otherMilestone = IepMilestone::create([
+            'student_id' => $otherStudent->id,
+            'created_by' => $otherTeacher->id,
+            'domain' => 'Academics',
+            'goal_title' => 'Other class milestone',
+        ]);
+        $this->patch(route('teacher.iep.update', $otherMilestone), [
+            'progress_percent' => 50,
+            'status' => 'in_progress',
+        ])->assertNotFound();
+    }
+
+    public function test_teacher_can_assign_an_activity_to_every_learner_in_a_class(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $class = $this->createClassWithLearner($teacher);
+        $student = $class->students->first();
+
+        $this->actingAs($teacher)
+            ->post(route('teacher.activities.store'), [
+                'class_id' => $class->id,
+                'title' => 'Quiet reading break',
+                'literal_instructions' => 'Read the selected story for five minutes.',
+                'activity_type' => 'sensory_task',
+                'xp_reward' => 10,
+                'due_date' => '2026-12-01',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $activity = Activity::where('title', 'Quiet reading break')->firstOrFail();
+        $this->assertSame([$student->id], $activity->students->modelKeys());
+        $this->get(route('teacher.activities.index'))
+            ->assertOk()
+            ->assertSee('Classroom activity created and assigned to enrolled learners.');
+    }
+
+    public function test_teacher_can_generate_and_download_a_class_exam_pdf(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $class = $this->createClassWithLearner($teacher);
+
+        $this->actingAs($teacher)
+            ->post(route('teacher.exams.grade-one-iq'), ['class_id' => $class->id])
+            ->assertRedirect(route('teacher.exams.index'))
+            ->assertSessionHas('success');
+
+        $exam = Exam::with('questions')->where('class_id', $class->id)->firstOrFail();
+        $this->assertCount(20, $exam->questions);
+
+        $this->get(route('teacher.exams.pdf', $exam))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertHeader('content-disposition', 'attachment; filename="grade-1-iq-reasoning-exam.pdf"');
+
+        $otherTeacher = User::factory()->create(['role' => 'teacher']);
+        $this->actingAs($otherTeacher)
+            ->get(route('teacher.exams.pdf', $exam))
+            ->assertNotFound();
     }
 
     public function test_completing_an_activity_awards_xp_only_once(): void
@@ -106,6 +198,7 @@ class TeacherAcademicModulesTest extends TestCase
         ])->assertRedirect(route('teacher.exams.index'));
 
         $exam = Exam::with('questions')->where('title', 'Sensory science')->firstOrFail();
+        $this->assertTrue($exam->is_published);
         $this->assertSame(['Quiet room', 'Headphones'], $exam->questions->first()->options);
         $this->post(route('teacher.exams.results.store', $exam), [
             'student_id' => $student->id,
@@ -126,6 +219,85 @@ class TeacherAcademicModulesTest extends TestCase
         $this->get(route('teacher.reports.csv', ['student' => $student->id]))
             ->assertOk()
             ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    }
+
+    public function test_teacher_published_exam_is_available_for_students_to_start_and_submit(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $class = $this->createClassWithLearner($teacher);
+        $student = $class->students->first();
+
+        $this->actingAs($teacher)->post(route('teacher.exams.store'), [
+            'title' => 'Calm nature quiz',
+            'class_id' => $class->id,
+            'literal_instructions' => 'Choose one answer.',
+            'questions' => [
+                [
+                    'question_text' => 'Which is a plant?',
+                    'options_text' => "Tree\nStone",
+                    'correct_answer' => 'Tree',
+                    'points' => 5,
+                ],
+            ],
+        ])->assertRedirect(route('teacher.exams.index'));
+
+        $exam = Exam::with('questions')->where('title', 'Calm nature quiz')->firstOrFail();
+        $question = $exam->questions->first();
+
+        $this->actingAs($student->user);
+        $this->get(route('student.exams'))
+            ->assertOk()
+            ->assertSee('Calm nature quiz')
+            ->assertSee('Start Exam');
+        $this->get(route('student.exam.take', $exam))
+            ->assertOk()
+            ->assertSee('Finish & Submit', false);
+
+        $this->post(route('student.exam.submit', $exam), [
+            'answers' => [$question->id => 'Tree'],
+        ])->assertRedirect(route('student.exam.result', $exam));
+
+        $this->assertDatabaseHas('results', [
+            'exam_id' => $exam->id,
+            'student_id' => $student->id,
+            'score' => 5,
+        ]);
+    }
+
+    public function test_teacher_can_import_and_review_a_pdf_exam_for_an_assigned_class(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $class = $this->createClassWithLearner($teacher);
+        $pdf = new \Dompdf\Dompdf();
+        $pdf->loadHtml('<p>1. Which shape has three sides?</p><p>A. Triangle</p><p>B. Circle</p>');
+        $pdf->render();
+
+        $this->actingAs($teacher)
+            ->post(route('teacher.exams.preview'), [
+                'title' => 'Shape Review',
+                'subject' => 'Mathematics',
+                'class_id' => $class->id,
+                'document' => \Illuminate\Http\UploadedFile::fake()->createWithContent('shape-review.pdf', $pdf->output()),
+            ])
+            ->assertOk()
+            ->assertSee('Review extracted exam')
+            ->assertSee('Shape Review')
+            ->assertSee('Which shape has three sides?');
+    }
+
+    public function test_unreadable_pdf_returns_a_validation_message_instead_of_a_server_error(): void
+    {
+        $teacher = User::factory()->create(['role' => 'teacher']);
+        $class = $this->createClassWithLearner($teacher);
+
+        $this->actingAs($teacher)
+            ->post(route('teacher.exams.preview'), [
+                'title' => 'Unreadable PDF',
+                'class_id' => $class->id,
+                'document' => \Illuminate\Http\UploadedFile::fake()->create('broken.pdf', 1, 'application/pdf'),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('document');
     }
 
     public function test_exam_completion_and_teacher_progress_notify_the_linked_guardian(): void

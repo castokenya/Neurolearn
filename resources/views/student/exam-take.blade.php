@@ -90,7 +90,7 @@
                 @endif
 
                 @if($index < $total - 1)
-                <button type="button" onclick="goTo({{ $index + 1 }})"
+                <button type="button" onclick="if (validatePane({{ $index }})) goTo({{ $index + 1 }})"
                     class="btn"
                     style="background:#4a7c59;color:#fff;border-radius:10px;font-weight:600;font-size:.84rem">
                     Next <i class="bi bi-arrow-right ms-1"></i>
@@ -117,6 +117,17 @@
     <script>
     let currentQ = 0;
     const panes = document.querySelectorAll('.question-pane');
+
+    function validatePane(index) {
+        const fields = panes[index].querySelectorAll('input, textarea, select');
+        for (const field of fields) {
+            if (!field.checkValidity()) {
+                field.reportValidity();
+                return false;
+            }
+        }
+        return true;
+    }
 
     function goTo(index) {
         panes.forEach((p, i) => p.classList.toggle('d-none', i !== index));

@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,11 +14,16 @@ class Student extends Model
         'parent_id',
         'class_id',
         'admission_number',
+        'gender',
+        'stream',
+        'profile_photo_path',
+        'guardian_name',
+        'guardian_phone',
+        'is_active',
         'date_of_birth',
         'learning_track',
         'accessibility_mode',
         'visual_pin',
-        'picture_pin',
         'audio_narration',
         'sensory_preferences',
         'points',
@@ -32,6 +36,7 @@ class Student extends Model
             'audio_narration' => 'boolean',
             'sensory_preferences' => 'array',
             'date_of_birth' => 'date',
+            'is_active' => 'boolean',
         ];
     }
 
@@ -43,10 +48,10 @@ class Student extends Model
     public function getKidTrackLabelAttribute(): string
     {
         return match ($this->learning_track) {
-            'high_challenge_2e'   => 'Extra Challenge Mode',
+            'high_challenge_2e' => 'Extra Challenge Mode',
             'visual_step_by_step' => 'Picture & Step Guide',
-            'audio_guided'        => 'Listen & Learn Mode',
-            default               => 'My Learning Path',
+            'audio_guided' => 'Listen & Learn Mode',
+            default => 'My Learning Path',
         };
     }
 
@@ -56,6 +61,7 @@ class Student extends Model
     public function getAgeGroupAttribute(): string
     {
         $age = $this->age;
+
         return ($age !== null && $age >= 10) ? 'Ages 10–14' : 'Ages 5–9';
     }
 
@@ -111,6 +117,7 @@ class Student extends Model
             ->withPivot('role')
             ->withTimestamps();
     }
+
     public function feePayments()
     {
         return $this->hasMany(FeePayment::class);

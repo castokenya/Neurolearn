@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Exam extends Model
 {
-    protected $fillable = ['title', 'literal_instructions', 'class_id', 'student_id', 'is_published'];
+    protected $fillable = ['title', 'subject', 'literal_instructions', 'class_id', 'student_id', 'is_published'];
 
     protected function casts(): array
     {
