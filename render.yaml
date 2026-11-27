@@ -4,8 +4,6 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
-    preDeployCommand: php artisan migrate --force && php artisan storage:link
-
     envVars:
       - key: APP_NAME
         value: "NeuroLearn"
