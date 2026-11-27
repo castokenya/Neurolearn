@@ -1,15 +1,5 @@
 <x-portal-layout title="Clubs & Broadcasts — Admin" header="Special-Interest Clubs & Live Campus Broadcast">
 
-    @if($errors->any())
-    <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-        <ul class="list-disc pl-5">
-            @foreach($errors->all() as $error)
-            <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-    @endif
-
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Left Card: Create Special-Interest Club -->
         <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">

@@ -10,26 +10,31 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_homepage_displays_the_public_landing_page(): void
+    public function test_guest_homepage_displays_sign_in_and_alternate_account_links(): void
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee("Unlocking Every Autistic Child's", false)
-            ->assertSee('Start Your Journey')
-            ->assertSee('Watch Demo')
-            ->assertSee('Parent collaboration')
-            ->assertSee('Illustrative example, not a customer testimonial.');
+            ->assertSee('Welcome back')
+            ->assertSee('Student Picture PIN Login')
+            ->assertSee(route('student.picture-login'), false)
+            ->assertSee('Register')
+            ->assertSee(route('register'), false);
     }
 
-    public function test_authenticated_homepage_redirects_to_the_role_dashboard(): void
+    public function test_authenticated_homepage_redirects_directly_to_the_role_dashboard(): void
     {
-        $teacher = User::factory()->create(['role' => 'teacher']);
+        $dashboards = [
+            'admin' => 'admin.dashboard',
+            'teacher' => 'teacher.dashboard',
+            'parent' => 'parent.dashboard',
+            'student' => 'student.dashboard',
+        ];
 
-        $this->actingAs($teacher)
-            ->get('/')
-            ->assertRedirect(route('dashboard'));
-
-        $this->get(route('dashboard'))
-            ->assertRedirect(route('teacher.dashboard'));
+        foreach ($dashboards as $role => $dashboard) {
+            $user = User::factory()->create(['role' => $role]);
+            $this->actingAs($user)
+                ->get('/')
+                ->assertRedirect(route($dashboard));
+        }
     }
 }

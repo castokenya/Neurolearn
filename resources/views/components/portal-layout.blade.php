@@ -195,6 +195,21 @@
         </header>
 
         <!-- Flash Notifications -->
+        @if(auth()->user()->role === 'admin' && $errors->any())
+        <div role="alert" class="mx-4 sm:mx-6 mt-4 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+            <p class="font-semibold">Please review the following:</p>
+            <ul class="mt-1 list-disc pl-5">
+                @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+        @endif
+        @if(auth()->user()->role === 'admin' && session('error'))
+        <div role="alert" class="mx-4 sm:mx-6 mt-4 px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            {{ session('error') }}
+        </div>
+        @endif
         @if(session('success'))
         <div class="mx-4 sm:mx-6 mt-4 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
             <i class="bi bi-check-circle-fill text-emerald-600"></i>

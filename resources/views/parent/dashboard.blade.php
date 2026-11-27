@@ -106,7 +106,7 @@
                     return response.json();
                 });
                 const payments = await Promise.all(requests);
-                if (payments.some((payment) => payment.complete || payment.mpesa_receipt)) {
+                if (payments.some((payment) => payment.mpesa_status === 'completed' || payment.complete || payment.mpesa_receipt)) {
                     window.location.reload();
                 }
             } catch (error) {

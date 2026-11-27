@@ -13,6 +13,8 @@ class AdminDashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const SEEDED_ADMIN_PASSWORD = 'Testing-admin-passphrase-2026!';
+
     public function test_admin_dashboard_is_available_to_authenticated_admin(): void
     {
         $admin = User::factory()->create([
@@ -102,17 +104,18 @@ class AdminDashboardTest extends TestCase
 
     public function test_database_seeder_creates_the_admin_account(): void
     {
+        config(['admin.password' => self::SEEDED_ADMIN_PASSWORD]);
         $this->seed();
 
         $admin = User::where('email', 'admin@neurolearn.ac.ke')->first();
 
         $this->assertNotNull($admin);
         $this->assertSame('admin', $admin->role);
-        $this->assertTrue(Hash::check('password123', $admin->password));
+        $this->assertTrue(Hash::check(self::SEEDED_ADMIN_PASSWORD, $admin->password));
 
         $this->post(route('login'), [
             'email' => 'admin@neurolearn.ac.ke',
-            'password' => 'password123',
+            'password' => self::SEEDED_ADMIN_PASSWORD,
         ])->assertRedirect(route('admin.dashboard'));
 
         $this->assertAuthenticatedAs($admin);
@@ -120,6 +123,7 @@ class AdminDashboardTest extends TestCase
 
     public function test_admin_seeder_repairs_existing_admin_credentials(): void
     {
+        config(['admin.password' => self::SEEDED_ADMIN_PASSWORD]);
         User::factory()->create([
             'name' => 'Old Account',
             'email' => 'admin@neurolearn.ac.ke',
@@ -132,6 +136,16 @@ class AdminDashboardTest extends TestCase
         $admin = User::where('email', 'admin@neurolearn.ac.ke')->firstOrFail();
 
         $this->assertSame('admin', $admin->role);
-        $this->assertTrue(Hash::check('password123', $admin->password));
+        $this->assertTrue(Hash::check(self::SEEDED_ADMIN_PASSWORD, $admin->password));
+    }
+
+    public function test_admin_seeder_requires_a_configured_password(): void
+    {
+        config(['admin.password' => null]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Set ADMIN_PASSWORD');
+
+        $this->seed(\Database\Seeders\AdminSeeder::class);
     }
 }

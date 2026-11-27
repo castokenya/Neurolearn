@@ -1,103 +1,224 @@
-<x-student-layout title="My Goals – NeuroLearn" pageTitle="My Goals 🎯">
+<x-student-layout title="AAC Help – NeuroLearn" pageTitle="AAC Help & Communication Board">
+    @push('head')
+    <style>
+        .aac-intro {
+            padding: 1.25rem;
+            border: 1px solid #dfe8de;
+            border-radius: 16px;
+            background: #fff;
+            color: #536454;
+        }
+        .aac-categories {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .55rem;
+        }
+        .aac-category {
+            min-height: 44px;
+            padding: .6rem 1rem;
+            border: 1px solid #d5ded4;
+            border-radius: 999px;
+            background: #fff;
+            color: #435446;
+            font-weight: 650;
+        }
+        .aac-category[aria-pressed="true"] {
+            border-color: #4a7c59;
+            background: #e8f2eb;
+            color: #2d6a4f;
+        }
+        .aac-category:focus-visible,
+        .aac-tile:focus-visible,
+        .aac-action:focus-visible {
+            outline: 3px solid #6b8cae;
+            outline-offset: 3px;
+        }
+        .aac-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .75rem;
+        }
+        .aac-tile {
+            display: flex;
+            min-height: 112px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: .55rem;
+            padding: 1rem .75rem;
+            border: 1px solid #dfe8de;
+            border-radius: 16px;
+            background: #fff;
+            color: #2d3a2e;
+            font-size: .9rem;
+            font-weight: 700;
+            text-align: center;
+        }
+        .aac-tile:hover { border-color: #8eae95; background: #f7faf6; }
+        .aac-tile i { color: #4a7c59; font-size: 1.5rem; }
+        .aac-phrase {
+            min-height: 76px;
+            padding: 1rem;
+            border: 1px solid #d5ded4;
+            border-radius: 14px;
+            background: #f5f6f2;
+            color: #2d3a2e;
+            font-size: 1.1rem;
+            font-weight: 650;
+            overflow-wrap: anywhere;
+        }
+        .aac-action {
+            min-height: 44px;
+            border-radius: 11px;
+            font-weight: 650;
+        }
+        .aac-action.btn-success {
+            border-color: #4a7c59;
+            background: #4a7c59;
+        }
+        .aac-action.btn-success:hover { border-color: #3d684a; background: #3d684a; }
+        @media (min-width: 576px) {
+            .aac-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (min-width: 992px) {
+            .aac-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .aac-tile, .aac-category, .aac-action { transition: none !important; }
+        }
+    </style>
+    @endpush
 
-    <p class="mb-4" style="font-size:.88rem;color:#6b7a6c">
-        These are your personal learning goals. Each bar shows how much progress you have made.
-        When a goal turns green, you have achieved it! 🌟
-    </p>
+    <section class="aac-intro mb-4" aria-labelledby="aac-intro-title">
+        <h2 id="aac-intro-title" class="h5 mb-2" style="color:#2d3a2e">Build a message, one choice at a time</h2>
+        <p class="mb-0" style="font-size:.9rem">
+            Choose a group, then tap the words that say what you need. You can listen to your message or show it to someone nearby.
+        </p>
+    </section>
 
-    {{-- Summary row --}}
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
-            <div class="nl-card text-center nl-card-sm">
-                <div style="font-size:2rem;font-weight:800;color:#4a7c59">{{ $total }}</div>
-                <div style="font-size:.78rem;color:#6b7a6c">Total Goals</div>
-            </div>
+    <section id="aac-board" aria-label="AAC communication board">
+        <div class="aac-categories mb-3" role="group" aria-label="Message categories">
+            <button type="button" class="aac-category" data-aac-category="needs" aria-pressed="true">Needs</button>
+            <button type="button" class="aac-category" data-aac-category="feelings" aria-pressed="false">Feelings</button>
+            <button type="button" class="aac-category" data-aac-category="activities" aria-pressed="false">Activities</button>
+            <button type="button" class="aac-category" data-aac-category="people" aria-pressed="false">People</button>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="nl-card text-center nl-card-sm">
-                <div style="font-size:2rem;font-weight:800;color:#2d6a4f">{{ $achieved }}</div>
-                <div style="font-size:.78rem;color:#6b7a6c">Achieved ✓</div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="nl-card text-center nl-card-sm">
-                <div style="font-size:2rem;font-weight:800;color:#c97d2e">{{ $total - $achieved }}</div>
-                <div style="font-size:.78rem;color:#6b7a6c">Still Working On</div>
-            </div>
-        </div>
-        <div class="col-6 col-md-3">
-            <div class="nl-card text-center nl-card-sm">
-                @php $overallPct = $total > 0 ? round($milestones->avg('progress_percent')) : 0; @endphp
-                <div style="font-size:2rem;font-weight:800;color:#6b8cae">{{ $overallPct }}%</div>
-                <div style="font-size:.78rem;color:#6b7a6c">Average Progress</div>
-            </div>
-        </div>
-    </div>
 
-    @if($milestones->isEmpty())
-    <div class="nl-card text-center py-5">
-        <i class="bi bi-award fs-1 d-block mb-3" style="opacity:.4;color:#4a7c59"></i>
-        <h4 class="fw-bold">No goals set yet</h4>
-        <p style="color:#6b7a6c;font-size:.88rem">Your teacher will add your personal goals soon. Check back!</p>
-    </div>
-    @endif
-
-    @foreach($milestones->groupBy('kid_domain') as $domain => $items)
-    <div class="mb-5">
-        <div class="d-flex align-items-center gap-2 mb-3">
-            @php
-                $domainIcon = match (true) {
-                    str_contains($domain, 'Calm')      => 'bi-moon-stars-fill',
-                    str_contains($domain, 'Speaking')  => 'bi-chat-heart-fill',
-                    str_contains($domain, 'Organised') => 'bi-list-check',
-                    str_contains($domain, 'School')    => 'bi-mortarboard-fill',
-                    str_contains($domain, 'Working')   => 'bi-people-fill',
-                    default                             => 'bi-award-fill',
-                };
-            @endphp
-            <i class="bi {{ $domainIcon }} fs-5" style="color:#4a7c59"></i>
-            <h3 class="fw-bold mb-0" style="font-size:1rem">{{ $domain }}</h3>
-            <span class="badge ms-auto rounded-pill" style="background:#e8f2eb;color:#2d6a4f;font-size:.74rem">
-                {{ $items->where('status','achieved')->count() }} / {{ $items->count() }} done
-            </span>
+        <div class="nl-card mb-4">
+            <p class="mb-2 fw-semibold" style="font-size:.85rem;color:#536454">My message</p>
+            <div id="aac-phrase" class="aac-phrase mb-3" aria-live="polite" aria-atomic="true">Tap a word to start.</div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" id="aac-say" class="btn btn-success aac-action" disabled>
+                    <i class="bi bi-volume-up-fill me-1" aria-hidden="true"></i> Say message
+                </button>
+                <button type="button" id="aac-undo" class="btn btn-outline-secondary aac-action" disabled>Undo last word</button>
+                <button type="button" id="aac-clear" class="btn btn-outline-secondary aac-action" disabled>Clear message</button>
+            </div>
+            <p id="aac-status" class="mt-2 mb-0 small" role="status" aria-live="polite" style="color:#6b7a6c">
+                Your message stays on this device.
+            </p>
         </div>
 
-        @foreach($items as $milestone)
-        <div class="nl-card mb-3" style="{{ $milestone->status === 'achieved' ? 'border-color:#a8d5b5' : '' }}">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                <div class="d-flex align-items-center gap-2">
-                    @if($milestone->status === 'achieved')
-                    <i class="bi bi-patch-check-fill" style="color:#2d6a4f;font-size:1.1rem"></i>
-                    @else
-                    <i class="bi bi-clock" style="color:#c97d2e;font-size:1rem"></i>
-                    @endif
-                    <span class="fw-semibold" style="font-size:.9rem">{{ $milestone->goal_title }}</span>
-                </div>
-                @if($milestone->status === 'achieved')
-                <span class="badge" style="background:#e8f2eb;color:#2d6a4f;font-size:.74rem">
-                    <i class="bi bi-check2-all me-1"></i>Achieved! 🎉
-                </span>
-                @else
-                <span class="badge" style="background:#fdf2e3;color:#c97d2e;font-size:.74rem">
-                    Working on it…
-                </span>
-                @endif
-            </div>
-
-            {{-- Progress bar --}}
-            <div class="d-flex align-items-center gap-3">
-                <div class="nl-progress flex-grow-1">
-                    <div class="nl-progress-bar {{ $milestone->badge_color === 'amber' ? 'amber' : '' }}"
-                        style="width:{{ $milestone->progress_percent }}%">
-                    </div>
-                </div>
-                <span class="fw-bold" style="font-size:.82rem;min-width:36px;text-align:right;color:{{ $milestone->status === 'achieved' ? '#2d6a4f' : '#c97d2e' }}">
-                    {{ $milestone->progress_percent }}%
-                </span>
-            </div>
+        <div data-aac-panel="needs" class="aac-grid" aria-label="Needs">
+            <button type="button" class="aac-tile" data-aac-phrase="I need help"><i class="bi bi-hand-thumbs-up-fill" aria-hidden="true"></i><span>I need help</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I need a break"><i class="bi bi-pause-circle-fill" aria-hidden="true"></i><span>I need a break</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I need water"><i class="bi bi-cup-straw" aria-hidden="true"></i><span>I need water</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I am hungry"><i class="bi bi-egg-fried" aria-hidden="true"></i><span>I am hungry</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I need the bathroom"><i class="bi bi-door-open-fill" aria-hidden="true"></i><span>I need the bathroom</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="Please wait"><i class="bi bi-hourglass-split" aria-hidden="true"></i><span>Please wait</span></button>
         </div>
-        @endforeach
-    </div>
-    @endforeach
+        <div data-aac-panel="feelings" class="aac-grid" aria-label="Feelings" hidden>
+            <button type="button" class="aac-tile" data-aac-phrase="I feel happy"><i class="bi bi-emoji-smile-fill" aria-hidden="true"></i><span>I feel happy</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I feel calm"><i class="bi bi-cloud-sun-fill" aria-hidden="true"></i><span>I feel calm</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I feel worried"><i class="bi bi-emoji-neutral-fill" aria-hidden="true"></i><span>I feel worried</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I feel upset"><i class="bi bi-emoji-frown-fill" aria-hidden="true"></i><span>I feel upset</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I feel tired"><i class="bi bi-moon-stars-fill" aria-hidden="true"></i><span>I feel tired</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I am excited"><i class="bi bi-stars" aria-hidden="true"></i><span>I am excited</span></button>
+        </div>
+        <div data-aac-panel="activities" class="aac-grid" aria-label="Activities" hidden>
+            <button type="button" class="aac-tile" data-aac-phrase="I want to learn"><i class="bi bi-book-fill" aria-hidden="true"></i><span>I want to learn</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I want to play"><i class="bi bi-puzzle-fill" aria-hidden="true"></i><span>I want to play</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I want to read"><i class="bi bi-journal-bookmark-fill" aria-hidden="true"></i><span>I want to read</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I want to draw"><i class="bi bi-palette-fill" aria-hidden="true"></i><span>I want to draw</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I want quiet"><i class="bi bi-volume-mute-fill" aria-hidden="true"></i><span>I want quiet</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I am ready"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>I am ready</span></button>
+        </div>
+        <div data-aac-panel="people" class="aac-grid" aria-label="People" hidden>
+            <button type="button" class="aac-tile" data-aac-phrase="I want my teacher"><i class="bi bi-person-workspace" aria-hidden="true"></i><span>I want my teacher</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I want my parent"><i class="bi bi-house-heart-fill" aria-hidden="true"></i><span>I want my parent</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I want a friend"><i class="bi bi-people-fill" aria-hidden="true"></i><span>I want a friend</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="Please listen"><i class="bi bi-ear-fill" aria-hidden="true"></i><span>Please listen</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="Come with me"><i class="bi bi-person-walking" aria-hidden="true"></i><span>Come with me</span></button>
+            <button type="button" class="aac-tile" data-aac-phrase="I want to be alone"><i class="bi bi-person-fill" aria-hidden="true"></i><span>I want to be alone</span></button>
+        </div>
+    </section>
 
+    @push('scripts')
+    <script>
+        (() => {
+            const board = document.getElementById('aac-board');
+            if (!board) return;
+
+            const phraseOutput = document.getElementById('aac-phrase');
+            const status = document.getElementById('aac-status');
+            const sayButton = document.getElementById('aac-say');
+            const undoButton = document.getElementById('aac-undo');
+            const clearButton = document.getElementById('aac-clear');
+            const words = [];
+
+            const updatePhrase = () => {
+                phraseOutput.textContent = words.length ? words.join(' ') : 'Tap a word to start.';
+                sayButton.disabled = words.length === 0;
+                undoButton.disabled = words.length === 0;
+                clearButton.disabled = words.length === 0;
+            };
+
+            board.querySelectorAll('[data-aac-category]').forEach((button) => {
+                button.addEventListener('click', () => {
+                    board.querySelectorAll('[data-aac-category]').forEach((category) => {
+                        category.setAttribute('aria-pressed', String(category === button));
+                    });
+                    board.querySelectorAll('[data-aac-panel]').forEach((panel) => {
+                        panel.hidden = panel.dataset.aacPanel !== button.dataset.aacCategory;
+                    });
+                });
+            });
+
+            board.querySelectorAll('[data-aac-phrase]').forEach((tile) => {
+                tile.addEventListener('click', () => {
+                    words.push(tile.dataset.aacPhrase);
+                    updatePhrase();
+                });
+            });
+
+            undoButton.addEventListener('click', () => {
+                words.pop();
+                updatePhrase();
+            });
+
+            clearButton.addEventListener('click', () => {
+                words.length = 0;
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                updatePhrase();
+                status.textContent = 'Your message has been cleared.';
+            });
+
+            sayButton.addEventListener('click', () => {
+                if (!('speechSynthesis' in window)) {
+                    status.textContent = 'Speech is not available in this browser. You can still show your message.';
+                    return;
+                }
+
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(words.join(' '));
+                utterance.lang = 'en-US';
+                utterance.rate = 0.88;
+                utterance.onend = () => { status.textContent = 'Your message stays on this device.'; };
+                utterance.onerror = () => { status.textContent = 'Speech could not be played. You can still show your message.'; };
+                status.textContent = 'Speaking your message.';
+                window.speechSynthesis.speak(utterance);
+            });
+        })();
+    </script>
+    @endpush
 </x-student-layout>

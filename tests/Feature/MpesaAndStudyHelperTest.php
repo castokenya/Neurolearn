@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\FeePayment;
+use App\Models\MpesaTransaction;
 use App\Models\Student;
 use App\Models\User;
 use App\Mail\ParentNotificationMail;
@@ -200,10 +201,12 @@ class MpesaAndStudyHelperTest extends TestCase
             ->getJson(route('parent.fees.mpesa.status', $fee))
             ->assertOk()
             ->assertJson([
-                'status' => 'paid',
+                'mpesa_status' => 'completed',
+                'status' => 'Paid',
                 'status_label' => 'Fully Paid',
                 'amount_paid' => 2000,
                 'balance' => 0,
+                'method_ref' => 'QK789XYZ',
                 'mpesa_receipt' => 'QK789XYZ',
                 'complete' => true,
             ]);
@@ -234,7 +237,206 @@ class MpesaAndStudyHelperTest extends TestCase
             ->assertOk()
             ->assertSee('KES 750')
             ->assertSee('Pay with M-Pesa')
+            ->assertSee('data-fee-summary="total_billed"', false)
+            ->assertSee('data-fee-summary="outstanding_balance"', false)
             ->assertSee(route('parent.fees.mpesa.stk'));
+    }
+
+    public function test_mpesa_partial_payments_accumulate_and_duplicate_callbacks_are_idempotent(): void
+    {
+        Mail::fake();
+        $parent = User::factory()->create(['role' => 'parent']);
+        $student = $this->createStudent($parent->id);
+        $fee = FeePayment::create([
+            'student_id' => $student->id,
+            'guardian_id' => $parent->id,
+            'amount_due' => 25000,
+            'amount_paid' => 0,
+            'status' => 'pending',
+        ]);
+
+        foreach ([
+            ['checkout' => 'partial-10k', 'amount' => 10000, 'receipt' => 'PARTIAL10K'],
+            ['checkout' => 'partial-15k', 'amount' => 15000, 'receipt' => 'PARTIAL15K'],
+        ] as $index => $payment) {
+            $fee->update([
+                'checkout_request_id' => $payment['checkout'],
+                'mpesa_pending_amount' => $payment['amount'],
+                'mpesa_status' => 'pending',
+                'mpesa_receipt' => null,
+            ]);
+            MpesaTransaction::create([
+                'fee_payment_id' => $fee->id,
+                'checkout_request_id' => $payment['checkout'],
+                'amount' => $payment['amount'],
+                'status' => 'pending',
+            ]);
+
+            $callback = $this->successfulMpesaCallback(
+                $payment['checkout'],
+                $payment['amount'],
+                $payment['receipt']
+            );
+            $this->postJson(route('mpesa.callback'), $callback)->assertOk();
+            $this->postJson(route('mpesa.callback'), $callback)->assertOk();
+
+            $expectedPaid = $index === 0 ? 10000 : 25000;
+            $this->assertDatabaseHas('fee_payments', [
+                'id' => $fee->id,
+                'amount_paid' => number_format($expectedPaid, 2, '.', ''),
+                'status' => $index === 0 ? 'partial' : 'paid',
+            ]);
+            $this->assertSame(
+                $index === 0 ? 15000.0 : 0.0,
+                (float) $fee->fresh()->amount_due - (float) $fee->fresh()->amount_paid
+            );
+        }
+
+        Mail::assertSent(ParentNotificationMail::class, 2);
+    }
+
+    public function test_parent_status_poll_uses_daraja_query_and_applies_payment_once(): void
+    {
+        Mail::fake();
+        config([
+            'services.mpesa.consumer_key' => 'consumer-key',
+            'services.mpesa.consumer_secret' => 'consumer-secret',
+            'services.mpesa.shortcode' => '174379',
+            'services.mpesa.passkey' => 'passkey',
+            'services.mpesa.env' => 'sandbox',
+        ]);
+        Cache::flush();
+        Http::fake([
+            'sandbox.safaricom.co.ke/oauth/*' => Http::response(['access_token' => 'test-token']),
+            'sandbox.safaricom.co.ke/mpesa/stkpushquery/*' => Http::response([
+                'ResponseCode' => '0',
+                'ResultCode' => '0',
+                'ResultDesc' => 'The service request is processed successfully.',
+                'Amount' => 10000,
+            ]),
+        ]);
+
+        $parent = User::factory()->create(['role' => 'parent']);
+        $student = $this->createStudent($parent->id);
+        $fee = FeePayment::create([
+            'student_id' => $student->id,
+            'guardian_id' => $parent->id,
+            'amount_due' => 25000,
+            'amount_paid' => 0,
+            'status' => 'pending',
+            'checkout_request_id' => 'query-partial-10k',
+            'mpesa_pending_amount' => 10000,
+            'mpesa_status' => 'pending',
+        ]);
+        MpesaTransaction::create([
+            'fee_payment_id' => $fee->id,
+            'checkout_request_id' => 'query-partial-10k',
+            'amount' => 10000,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($parent)
+            ->getJson(route('parent.fees.mpesa.status', $fee))
+            ->assertOk()
+            ->assertJson([
+                'mpesa_status' => 'completed',
+                'fee_id' => $fee->id,
+                'amount_due' => 25000,
+                'amount_paid' => 10000,
+                'balance' => 15000,
+                'status' => 'Partial',
+                'total_billed' => 25000,
+                'total_paid' => 10000,
+                'outstanding_balance' => 15000,
+                'message' => 'KES 10,000 received! Balance remaining: KES 15,000.',
+            ]);
+
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/mpesa/stkpushquery/v1/query')
+            && $request['BusinessShortCode'] === '174379'
+            && $request['CheckoutRequestID'] === 'query-partial-10k'
+            && $request['Password'] !== '');
+        Mail::assertSent(ParentNotificationMail::class, 1);
+
+        $this->getJson(route('parent.fees.mpesa.status', $fee))
+            ->assertOk()
+            ->assertJson([
+                'mpesa_status' => 'completed',
+                'amount_paid' => 10000,
+                'balance' => 15000,
+            ]);
+
+        $this->postJson(route('mpesa.callback'), $this->successfulMpesaCallback(
+            'query-partial-10k',
+            10000,
+            'QUERY10KRCPT'
+        ))->assertOk();
+        $this->postJson(route('mpesa.callback'), $this->successfulMpesaCallback(
+            'query-partial-10k',
+            10000,
+            'QUERY10KRCPT'
+        ))->assertOk();
+
+        $this->assertDatabaseHas('fee_payments', [
+            'id' => $fee->id,
+            'amount_paid' => '10000.00',
+            'status' => 'partial',
+            'mpesa_receipt' => 'QUERY10KRCPT',
+        ]);
+        Mail::assertSent(ParentNotificationMail::class, 1);
+    }
+
+    public function test_status_poll_marks_cancelled_stk_payment_failed(): void
+    {
+        config([
+            'services.mpesa.consumer_key' => 'consumer-key',
+            'services.mpesa.consumer_secret' => 'consumer-secret',
+            'services.mpesa.shortcode' => '174379',
+            'services.mpesa.passkey' => 'passkey',
+            'services.mpesa.env' => 'sandbox',
+        ]);
+        Cache::flush();
+        Http::fake([
+            'sandbox.safaricom.co.ke/oauth/*' => Http::response(['access_token' => 'test-token']),
+            'sandbox.safaricom.co.ke/mpesa/stkpushquery/*' => Http::response([
+                'ResponseCode' => '0',
+                'ResultCode' => '1032',
+                'ResultDesc' => 'Request cancelled by user',
+            ]),
+        ]);
+
+        $parent = User::factory()->create(['role' => 'parent']);
+        $student = $this->createStudent($parent->id);
+        $fee = FeePayment::create([
+            'student_id' => $student->id,
+            'guardian_id' => $parent->id,
+            'amount_due' => 25000,
+            'amount_paid' => 0,
+            'status' => 'pending',
+            'checkout_request_id' => 'cancelled-checkout',
+            'mpesa_pending_amount' => 10000,
+            'mpesa_status' => 'pending',
+        ]);
+        MpesaTransaction::create([
+            'fee_payment_id' => $fee->id,
+            'checkout_request_id' => 'cancelled-checkout',
+            'amount' => 10000,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($parent)
+            ->getJson(route('parent.fees.mpesa.status', $fee))
+            ->assertOk()
+            ->assertJson([
+                'mpesa_status' => 'failed',
+                'message' => 'The M-Pesa payment was cancelled on your phone.',
+            ]);
+
+        $this->assertDatabaseHas('fee_payments', [
+            'id' => $fee->id,
+            'mpesa_status' => 'failed',
+            'mpesa_message' => 'The M-Pesa payment was cancelled on your phone.',
+            'mpesa_pending_amount' => null,
+        ]);
     }
 
     public function test_parent_cannot_initiate_or_check_payment_for_an_unlinked_student(): void
@@ -399,5 +601,23 @@ class MpesaAndStudyHelperTest extends TestCase
             'learning_track' => $learningTrack,
             'date_of_birth' => $dateOfBirth,
         ])->load('user');
+    }
+
+    private function successfulMpesaCallback(string $checkoutId, int $amount, string $receipt): array
+    {
+        return [
+            'Body' => [
+                'stkCallback' => [
+                    'ResultCode' => 0,
+                    'CheckoutRequestID' => $checkoutId,
+                    'CallbackMetadata' => [
+                        'Item' => [
+                            ['Name' => 'Amount', 'Value' => $amount],
+                            ['Name' => 'MpesaReceiptNumber', 'Value' => $receipt],
+                        ],
+                    ],
+                ],
+            ],
+        ];
     }
 }

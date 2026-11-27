@@ -276,7 +276,7 @@
             </a>
             <a href="{{ route('student.iep') }}"
                class="nl-nav-link {{ request()->routeIs('student.iep') ? 'active' : '' }}">
-                <i class="bi bi-award-fill"></i> My Goals
+                <i class="bi bi-chat-heart-fill"></i> AAC Help
             </a>
             <a href="{{ route('profile.edit') }}"
                class="nl-nav-link {{ request()->routeIs('profile.*') ? 'active' : '' }}">

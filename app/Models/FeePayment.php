@@ -19,6 +19,8 @@ class FeePayment extends Model
         'checkout_request_id',
         'mpesa_receipt',
         'mpesa_pending_amount',
+        'mpesa_status',
+        'mpesa_message',
     ];
 
     protected $casts = [
@@ -36,5 +38,10 @@ class FeePayment extends Model
     public function guardian()
     {
         return $this->belongsTo(User::class, 'guardian_id');
+    }
+
+    public function mpesaTransactions()
+    {
+        return $this->hasMany(MpesaTransaction::class);
     }
 }

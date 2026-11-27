@@ -42,11 +42,16 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        abort_if(
+            $user->role === 'student',
+            403,
+            'Student accounts cannot be deleted. Please contact a parent, guardian, or school administrator.'
+        );
+
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
         ]);
-
-        $user = $request->user();
 
         Auth::logout();
 

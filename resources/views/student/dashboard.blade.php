@@ -49,7 +49,6 @@
         .home-progress-head span:last-child { color: var(--nl-muted); font-variant-numeric: tabular-nums; }
         .home-progress-track { height: .6rem; overflow: hidden; border-radius: 99px; background: #e8ece8; }
         .home-progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4a7c59, #6b8cae); }
-        .home-progress-fill.amber { background: linear-gradient(90deg, #c97d2e, #e6b56c); }
         .home-win-list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
         .home-win-list li { display: flex; align-items: flex-start; gap: .65rem; padding: .65rem; border-radius: .7rem; background: #f5f7f4; color: var(--nl-text); font-size: .8rem; }
         .home-win-list i { margin-top: .1rem; color: var(--nl-primary); }
@@ -60,7 +59,7 @@
         .home-checkin-emoji { font-size: 1.4rem; }
         .home-checkin-button strong { display: block; font-size: .83rem; }
         .home-checkin-button small { display: block; margin-top: .12rem; color: var(--nl-muted); font-size: .74rem; }
-        .home-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+        .home-card-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
         .home-card { display: flex; min-width: 0; flex-direction: column; padding: 1rem; }
         .home-card-heading { display: flex; align-items: center; gap: .55rem; margin-bottom: .75rem; color: var(--nl-text); font-size: .9rem; font-weight: 750; }
         .home-card-heading > i { color: var(--nl-primary); font-size: 1.1rem; }
@@ -119,13 +118,13 @@
                     <div class="home-stat-label">Class activities completed</div>
                 </div>
             </article>
-            <article class="nl-card home-stat">
-                <span class="home-stat-icon blue"><i class="bi bi-flag-fill" aria-hidden="true"></i></span>
+            <a class="nl-card home-stat text-decoration-none" href="{{ route('student.iep') }}">
+                <span class="home-stat-icon blue"><i class="bi bi-chat-heart-fill" aria-hidden="true"></i></span>
                 <div>
-                    <div class="home-stat-value">{{ $completedGoalCount }} / {{ $goalCount }}</div>
-                    <div class="home-stat-label">Learning goals reached</div>
+                    <div class="home-stat-value">AAC Help</div>
+                    <div class="home-stat-label">Build a message</div>
                 </div>
-            </article>
+            </a>
             <article class="nl-card home-stat">
                 <span class="home-stat-icon amber"><i class="bi bi-fire" aria-hidden="true"></i></span>
                 <div>
@@ -204,18 +203,6 @@
                             <div class="home-progress-fill" style="width:{{ $activityCompletionRate }}%"></div>
                         </div>
                     </div>
-                    <div>
-                        <div class="home-progress-head">
-                            <span>Learning goals</span>
-                            <span>{{ $completedGoalCount }} of {{ $goalCount }} reached</span>
-                        </div>
-                        @php($goalCompletionRate = $goalCount > 0 ? (int) round(($completedGoalCount / $goalCount) * 100) : 0)
-                        <div class="home-progress-track" role="progressbar"
-                            aria-label="Learning goals reached"
-                            aria-valuenow="{{ $goalCompletionRate }}" aria-valuemin="0" aria-valuemax="100">
-                            <div class="home-progress-fill amber" style="width:{{ $goalCompletionRate }}%"></div>
-                        </div>
-                    </div>
                 </div>
                 <h3 class="mt-4 mb-2" style="font-size:.88rem;font-weight:750">Your recent wins</h3>
                 <ul class="home-win-list">
@@ -223,11 +210,6 @@
                         <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span>You have completed {{ $completedActivityCount }} {{ $completedActivityCount === 1 ? 'activity' : 'activities' }}. Nice work!</span></li>
                     @else
                         <li><i class="bi bi-stars" aria-hidden="true"></i><span>Your first completed activity will show up here when you are ready.</span></li>
-                    @endif
-                    @if($completedGoalCount > 0)
-                        <li><i class="bi bi-award-fill" aria-hidden="true"></i><span>You have reached {{ $completedGoalCount }} {{ $completedGoalCount === 1 ? 'learning goal' : 'learning goals' }}.</span></li>
-                    @else
-                        <li><i class="bi bi-flag-fill" aria-hidden="true"></i><span>Your learning goals are here to guide you, one step at a time.</span></li>
                     @endif
                 </ul>
             </section>
@@ -289,6 +271,14 @@
                         @endforelse
                     </div>
                     <a class="home-card-footer" href="{{ route('student.clubs') }}">Explore clubs <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                </article>
+
+                <article class="nl-card home-card">
+                    <h4 class="home-card-heading"><i class="bi bi-chat-heart-fill" aria-hidden="true"></i>AAC Help</h4>
+                    <div class="home-card-list">
+                        <p class="home-empty">Choose words to share what you need, how you feel, or what you would like to do.</p>
+                    </div>
+                    <a class="home-card-footer" href="{{ route('student.iep') }}">Open communication board <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
                 </article>
             </div>
         </section>

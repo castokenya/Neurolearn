@@ -197,6 +197,8 @@
 
         @include('profile.partials.update-profile-information-form')
         @include('profile.partials.update-password-form')
-        @include('profile.partials.delete-user-form')
+        @if(auth()->user()->role !== 'student')
+            @include('profile.partials.delete-user-form')
+        @endif
     </div>
 </x-dynamic-component>

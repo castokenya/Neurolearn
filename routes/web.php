@@ -13,9 +13,17 @@ use App\Http\Controllers\Parent\ParentDashboardController;
 use App\Http\Controllers\ParentPortal\MpesaController;
 
 Route::get('/', function () {
-    return auth()->check()
-        ? redirect()->route('dashboard')
-        : view('welcome');
+    if (! auth()->check()) {
+        return view('auth.login');
+    }
+
+    return match (auth()->user()->role) {
+        'admin' => redirect()->route('admin.dashboard'),
+        'teacher' => redirect()->route('teacher.dashboard'),
+        'parent' => redirect()->route('parent.dashboard'),
+        'student' => redirect()->route('student.dashboard'),
+        default => abort(403, 'No portal is configured for this account.'),
+    };
 })->name('home');
 
 // Visual Picture-PIN Login for younger/non-typing students
@@ -62,6 +70,8 @@ Route::middleware('auth')->group(function () {
         // Teachers & Support Classes
         Route::get('/classes', [AdminDashboardController::class, 'classes'])->name('classes.index');
         Route::post('/teachers', [AdminDashboardController::class, 'storeTeacher'])->name('teachers.store');
+        Route::put('/teachers/{teacher}', [AdminDashboardController::class, 'updateTeacher'])->name('teachers.update');
+        Route::delete('/teachers/{teacher}', [AdminDashboardController::class, 'deleteTeacher'])->name('teachers.destroy');
         Route::post('/classes', [AdminDashboardController::class, 'storeClass'])->name('classes.store');
 
         // Clubs & Live Campus Broadcasts
@@ -147,8 +157,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/gazette',                                     [StudentDashboardController::class, 'gazetteIndex'])->name('gazette.index');
         Route::post('/gazette',                                    [StudentDashboardController::class, 'submitGazette'])->name('gazette.store');
 
-        // My Goals (IEP)
-        Route::get('/iep',                                         [StudentDashboardController::class, 'iep'])->name('iep');
+        // AAC Help & Communication Board
+        Route::get('/iep',                                         [StudentDashboardController::class, 'aacHelp'])->name('iep');
 
     });
 });

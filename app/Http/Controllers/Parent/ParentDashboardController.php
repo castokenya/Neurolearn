@@ -61,7 +61,13 @@ class ParentDashboardController extends Controller
         });
         $pendingPayments = FeePayment::whereIn('student_id', $studentIds)
             ->whereNotNull('checkout_request_id')
-            ->whereNull('mpesa_receipt')
+            ->where(function ($query) {
+                $query->where('mpesa_status', 'pending')
+                    ->orWhere(function ($legacyQuery) {
+                        $legacyQuery->whereNull('mpesa_status')
+                            ->whereNull('mpesa_receipt');
+                    });
+            })
             ->get(['id']);
         $unreadCount = StudentProgressLog::whereIn('student_id', $studentIds)
             ->whereNotNull('teacher_note')

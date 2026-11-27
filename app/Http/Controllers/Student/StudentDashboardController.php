@@ -11,7 +11,6 @@ use App\Models\ClubChallengeHint;
 use App\Models\Exam;
 use App\Models\ExamQuestion;
 use App\Models\GazettePost;
-use App\Models\IepMilestone;
 use App\Models\Result;
 use App\Models\Student;
 use App\Services\SchoolNotificationService;
@@ -47,11 +46,6 @@ class StudentDashboardController extends Controller
         $activityCompletionRate = $activityCount > 0
             ? (int) round(($completedActivityCount / $activityCount) * 100)
             : 0;
-        $goalCount = IepMilestone::where('student_id', $student->id)->count();
-        $completedGoalCount = IepMilestone::where('student_id', $student->id)
-            ->where('status', 'achieved')
-            ->count();
-
         // Today's attendance check-in (if already done)
         $todayCheckIn = Attendance::where('student_id', $student->id)
             ->whereDate('date', today())
@@ -98,8 +92,6 @@ class StudentDashboardController extends Controller
             'activityCount',
             'completedActivityCount',
             'activityCompletionRate',
-            'goalCount',
-            'completedGoalCount',
         ));
     }
 
@@ -475,35 +467,14 @@ class StudentDashboardController extends Controller
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // 5. MY GOALS (IEP) — /student/iep
+    // 5. AAC HELP & COMMUNICATION BOARD — /student/iep
     // ─────────────────────────────────────────────────────────────────────────
 
-    public function iep()
+    public function aacHelp()
     {
         $student = $this->student();
 
-        $milestones = IepMilestone::where('student_id', $student->id)
-            ->orderBy('status')
-            ->orderBy('domain')
-            ->get()
-            ->map(function ($m) {
-                // Map domain names to kid-friendly labels
-                $m->kid_domain = match (true) {
-                    str_contains(strtolower($m->domain), 'sensory')       => 'Feeling Calm',
-                    str_contains(strtolower($m->domain), 'communication') => 'Speaking & Listening',
-                    str_contains(strtolower($m->domain), 'executive')     => 'Getting Organised',
-                    str_contains(strtolower($m->domain), 'academic')      => 'School Learning',
-                    str_contains(strtolower($m->domain), 'social')        => 'Working With Others',
-                    default                                                 => $m->domain,
-                };
-                $m->badge_color = $m->status === 'achieved' ? 'emerald' : 'amber';
-                return $m;
-            });
-
-        $achieved = $milestones->where('status', 'achieved')->count();
-        $total    = $milestones->count();
-
-        return view('student.iep', compact('student', 'milestones', 'achieved', 'total'));
+        return view('student.iep', compact('student'));
     }
 
     // ─────────────────────────────────────────────────────────────────────────

@@ -1,28 +1,5 @@
 <x-portal-layout title="Admit Learner — Admin Portal" header="Admit Autistic Learner & Link Guardian">
 
-    @if($errors->any())
-    <div role="alert" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-        <p class="font-bold">Admission could not be completed. Please review these details:</p>
-        <ul class="mt-1 list-disc pl-5">
-            @foreach($errors->all() as $error)
-            <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-    @endif
-
-    @if(session('error'))
-    <div role="alert" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-        {{ session('error') }}
-    </div>
-    @endif
-
-    @if(session('success'))
-    <div role="status" class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
-        {{ session('success') }}
-    </div>
-    @endif
-
     <div class="flex items-center justify-between">
         <p class="text-xs text-slate-500">Configure cognitive track, accessibility login mode, and parent portal link</p>
         <a href="{{ route('admin.dashboard') }}" class="text-xs font-semibold text-indigo-600 hover:underline">
@@ -55,13 +32,13 @@
                         class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1" for="school_class_id">Assigned Class</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1" for="school_class_id">Assigned Grade</label>
                     <select id="school_class_id" name="school_class_id"
                         class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 focus:border-indigo-500 focus:outline-none">
-                        <option value="">-- Select class --</option>
+                        <option value="">-- Select grade --</option>
                         @foreach($classes as $class)
                         <option value="{{ $class->id }}" @selected(old('school_class_id') == $class->id)>
-                            {{ $class->name }} ({{ $class->support_tier }})
+                            {{ $class->name }}
                         </option>
                         @endforeach
                     </select>

@@ -1,16 +1,4 @@
 <x-portal-layout title="Student Enrollment Cards — Admin Portal" header="Student Enrollment Dashboard">
-    @if($errors->any())
-    <div role="alert" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
-        <ul class="list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-    </div>
-    @endif
-
-    @if(session('success'))
-    <div role="status" class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
-        {{ session('success') }}
-    </div>
-    @endif
-
     @if($admissionCredentials = session('admission_credentials'))
     <section role="status" aria-live="polite" class="p-5 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-900 space-y-3">
         <div>
@@ -82,11 +70,11 @@
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                    <label for="filter-class" class="mb-1 block text-[11px] font-semibold text-slate-600">Class</label>
-                    <select id="filter-class" name="class" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs focus:border-indigo-500 focus:outline-none">
-                        <option value="">All classes</option>
-                        @foreach($classes as $class)
-                        <option value="{{ $class->id }}" @selected((string) request('class') === (string) $class->id)>{{ $class->name }}</option>
+                    <label for="filter-grade" class="mb-1 block text-[11px] font-semibold text-slate-600">Grade</label>
+                    <select id="filter-grade" name="grade" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs focus:border-indigo-500 focus:outline-none">
+                        <option value="">All grades</option>
+                        @foreach($grades as $grade)
+                        <option value="{{ $grade }}" @selected(request('grade') === $grade)>{{ $grade }}</option>
                         @endforeach
                     </select>
                 </div>

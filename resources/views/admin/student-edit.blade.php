@@ -1,11 +1,4 @@
 <x-portal-layout title="Update Student — Admin Portal" header="Update Student Enrollment">
-    @if($errors->any())
-    <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
-        <p class="font-bold">Student details could not be saved.</p>
-        <ul class="mt-1 list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-    </div>
-    @endif
-
     @php
         $guardianName = $student->parent->name ?? $student->guardian_name;
         $guardianPhone = $student->parent->phone ?? $student->guardian_phone;
@@ -35,12 +28,12 @@
                         class="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
                 </div>
                 <div>
-                    <label for="class-id" class="mb-1 block text-xs font-semibold text-slate-700">Class</label>
+                    <label for="class-id" class="mb-1 block text-xs font-semibold text-slate-700">Grade</label>
                     <select id="class-id" name="class_id" class="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100">
                         <option value="">Unassigned</option>
                         @foreach($classes as $class)
                         <option value="{{ $class->id }}" @selected((string) old('class_id', $student->class_id) === (string) $class->id)>
-                            {{ $class->name }} · {{ $class->support_tier }}
+                            {{ $class->name }}
                         </option>
                         @endforeach
                     </select>

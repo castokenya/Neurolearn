@@ -52,7 +52,9 @@ class AdminDashboardController extends Controller
      */
     public function createStudent()
     {
-        $classes = SchoolClass::all();
+        $classes = SchoolClass::whereIn('name', SchoolClass::GRADE_NAMES)
+            ->orderBy('name')
+            ->get();
 
         // Auto-generate next sequential Student ID (e.g., NLH-2026-001)
         $nextNumber = (Student::max('id') ?? 0) + 1;
@@ -90,9 +92,16 @@ class AdminDashboardController extends Controller
             });
         }
 
+        $grade = request()->query('grade');
+        if (in_array($grade, SchoolClass::GRADE_NAMES, true)) {
+            $query->whereHas('schoolClass', fn ($classQuery) => $classQuery->where('name', $grade));
+        }
+
         $classId = filter_var(request()->query('class'), FILTER_VALIDATE_INT);
         if ($classId !== false && $classId > 0) {
-            $query->where('class_id', $classId);
+            $query->whereIn('class_id', SchoolClass::whereIn('name', SchoolClass::GRADE_NAMES)
+                ->whereKey($classId)
+                ->select('id'));
         }
 
         $stream = trim((string) request()->query('stream', ''));
@@ -114,7 +123,7 @@ class AdminDashboardController extends Controller
         };
 
         $students = $query->get();
-        $classes = SchoolClass::orderBy('name')->get();
+        $grades = SchoolClass::GRADE_NAMES;
         $streams = DB::table('students')
             ->where('stream', '!=', '')
             ->whereNotNull('stream')
@@ -129,7 +138,7 @@ class AdminDashboardController extends Controller
         ];
 
         return response()
-            ->view('admin.students', compact('students', 'classes', 'streams', 'stats'))
+            ->view('admin.students', compact('students', 'streams', 'stats', 'grades'))
             ->header('Cache-Control', 'no-store, private');
     }
 
@@ -143,7 +152,9 @@ class AdminDashboardController extends Controller
     public function editStudent(Student $student)
     {
         $student->load(['user', 'parent', 'schoolClass']);
-        $classes = SchoolClass::orderBy('name')->get();
+        $classes = SchoolClass::whereIn('name', SchoolClass::GRADE_NAMES)
+            ->orderBy('name')
+            ->get();
 
         return view('admin.student-edit', compact('student', 'classes'));
     }
@@ -158,7 +169,12 @@ class AdminDashboardController extends Controller
                 'max:255',
                 Rule::unique('students', 'admission_number')->ignore($student->id),
             ],
-            'class_id' => 'nullable|integer|exists:school_classes,id',
+            'class_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('school_classes', 'id')
+                    ->where(fn ($query) => $query->whereIn('name', SchoolClass::GRADE_NAMES)),
+            ],
             'stream' => 'nullable|string|max:120',
             'gender' => 'nullable|string|max:30',
             'guardian_name' => 'nullable|string|max:255',
@@ -266,7 +282,12 @@ class AdminDashboardController extends Controller
             'student_name' => 'required|string|max:255',
             'student_email' => 'required|email|max:255|unique:users,email',
             'admission_number' => 'required|string|max:255|unique:students,admission_number',
-            'school_class_id' => 'nullable|integer|exists:school_classes,id',
+            'school_class_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('school_classes', 'id')
+                    ->where(fn ($query) => $query->whereIn('name', SchoolClass::GRADE_NAMES)),
+            ],
             'learning_track' => 'required|in:balanced,high_challenge_2e,visual_step_by_step,audio_guided',
             'login_mode' => 'required|in:calm,high_contrast,screen_reader,visual_pin',
             'picture_pin' => 'nullable|in:star-rocket-cat,sun-tree-fish,heart-book-bird',
@@ -569,34 +590,102 @@ class AdminDashboardController extends Controller
      */
     public function classes()
     {
-        $classes = SchoolClass::with('teacher')->withCount('students')->get();
-        $teachers = User::where('role', 'teacher')->latest()->get();
+        $classes = SchoolClass::with('teacher')->withCount('students')->orderBy('name')->get();
+        $gradeClasses = SchoolClass::whereIn('name', SchoolClass::GRADE_NAMES)
+            ->orderBy('name')
+            ->get();
+        $teachers = User::where('role', 'teacher')
+            ->with('schoolClasses')
+            ->orderBy('name')
+            ->get();
 
-        return view('admin.classes', compact('classes', 'teachers'));
+        return view('admin.classes', compact('classes', 'gradeClasses', 'teachers'));
     }
 
     public function storeTeacher(Request $request)
     {
-        $request->validate([
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'phone' => 'nullable|string|max:30',
-            'password' => 'nullable|string|min:8',
+            'email' => 'required|email|max:255|unique:users,email',
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s().-]+$/'],
+            'password' => 'nullable|string|min:8|max:255',
         ]);
 
-        $plainPassword = $request->filled('password')
-            ? $request->password
+        $plainPassword = ! empty($validated['password'])
+            ? $validated['password']
             : Str::password(10);
 
         User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'phone' => $request->phone,
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $this->normalizePhone($validated['phone'] ?? null),
             'role' => 'teacher',
             'password' => Hash::make($plainPassword),
         ]);
 
-        return back()->with('success', "Teacher account created for {$request->email}. Temporary Password: {$plainPassword}");
+        return back()->with('success', "Teacher account created for {$validated['email']}. Temporary Password: {$plainPassword}");
+    }
+
+    public function updateTeacher(Request $request, User $teacher)
+    {
+        $teacher = User::where('role', 'teacher')->findOrFail($teacher->id);
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($teacher->id),
+            ],
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^\+?[0-9\s().-]+$/'],
+            'class_ids' => 'nullable|array',
+            'class_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('school_classes', 'id')
+                    ->where(fn ($query) => $query->whereIn('name', SchoolClass::GRADE_NAMES)),
+            ],
+            'password' => 'nullable|string|min:8|max:255',
+        ]);
+
+        $classIds = $validated['class_ids'] ?? [];
+        DB::transaction(function () use ($teacher, $validated, $classIds) {
+            $updates = [
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'phone' => $this->normalizePhone($validated['phone'] ?? null),
+            ];
+            if (! empty($validated['password'])) {
+                $updates['password'] = Hash::make($validated['password']);
+            }
+            $teacher->update($updates);
+
+            SchoolClass::where('teacher_id', $teacher->id)->update(['teacher_id' => null]);
+            if ($classIds !== []) {
+                SchoolClass::whereIn('id', $classIds)->update(['teacher_id' => $teacher->id]);
+            }
+        });
+
+        return redirect()->route('admin.classes.index')
+            ->with('success', "Educator {$validated['name']} updated successfully.");
+    }
+
+    public function deleteTeacher(User $teacher)
+    {
+        DB::transaction(function () use ($teacher) {
+            $teacher = User::where('role', 'teacher')->lockForUpdate()->findOrFail($teacher->id);
+            SchoolClass::where('teacher_id', $teacher->id)->update(['teacher_id' => null]);
+            $teacher->delete();
+        });
+
+        return redirect()->route('admin.classes.index')
+            ->with('success', 'Educator account deleted successfully.');
     }
 
     // In AdminDashboardController.php -> storeClass()
@@ -605,7 +694,10 @@ class AdminDashboardController extends Controller
         $validated = $request->validate([
             'class_stream_id' => 'required|integer|exists:school_classes,id',
             'support_tier' => 'required|string|max:120',
-            'teacher_id' => 'nullable|exists:users,id',
+            'teacher_id' => [
+                'nullable',
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', 'teacher')),
+            ],
         ]);
 
         SchoolClass::findOrFail($validated['class_stream_id'])->update([

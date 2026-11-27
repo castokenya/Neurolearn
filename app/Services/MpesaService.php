@@ -83,4 +83,31 @@ class MpesaService
 
         return $response->json();
     }
+
+    public function stkPushQuery(string $checkoutRequestId): array
+    {
+        $shortcode = config('services.mpesa.shortcode');
+        $passkey = config('services.mpesa.passkey');
+        $timestamp = now('Africa/Nairobi')->format('YmdHis');
+        $password = base64_encode($shortcode . $passkey . $timestamp);
+
+        $response = Http::withToken($this->getAccessToken())
+            ->post($this->baseUrl() . '/mpesa/stkpushquery/v1/query', [
+                'BusinessShortCode' => $shortcode,
+                'Password' => $password,
+                'Timestamp' => $timestamp,
+                'CheckoutRequestID' => $checkoutRequestId,
+            ]);
+
+        if ($response->failed()) {
+            throw new RuntimeException('STK Push status query failed: ' . $response->body());
+        }
+
+        $result = $response->json();
+        if (!is_array($result)) {
+            throw new RuntimeException('STK Push status query returned an invalid response.');
+        }
+
+        return $result;
+    }
 }

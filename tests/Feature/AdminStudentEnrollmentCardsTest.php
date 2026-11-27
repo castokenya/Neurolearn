@@ -23,7 +23,7 @@ class AdminStudentEnrollmentCardsTest extends TestCase
             'role' => 'parent',
         ]);
         $class = SchoolClass::create([
-            'name' => 'Support Class A',
+            'name' => 'Grade 1',
             'support_tier' => 'Sensory Foundation',
         ]);
         $firstStudent = $this->createStudent('Alex Learner', 'ADM-001', $class, [
@@ -92,7 +92,7 @@ class AdminStudentEnrollmentCardsTest extends TestCase
         $guardian = User::factory()->create(['role' => 'parent', 'name' => 'Morgan Guardian']);
         $student->update(['parent_id' => $guardian->id]);
         $class = SchoolClass::create([
-            'name' => 'Support Class B',
+            'name' => 'Grade 2',
             'support_tier' => 'Structured Visual Support',
         ]);
         $photo = UploadedFile::fake()->createWithContent(

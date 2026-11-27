@@ -45,6 +45,26 @@ class ProfileTest extends TestCase
             ->assertSee('id="nl-sidebar"', false);
     }
 
+    public function test_students_cannot_delete_their_account(): void
+    {
+        $user = User::factory()->create(['role' => 'student']);
+        Student::create([
+            'user_id' => $user->id,
+            'admission_number' => 'PROFILE-DELETE-001',
+            'learning_track' => 'balanced',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('profile.edit'))
+            ->assertOk()
+            ->assertDontSee('Delete account');
+
+        $this->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertForbidden();
+
+        $this->assertNotNull($user->fresh());
+    }
+
     public function test_profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();

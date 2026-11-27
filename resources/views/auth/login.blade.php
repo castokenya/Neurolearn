@@ -40,10 +40,10 @@
         <button type="submit" class="guest-button w-100">{{ __('Log in') }}</button>
         <div class="pt-3 border-top text-center">
             <p class="small mb-2" style="color:var(--nl-muted)">For younger learners who use picture codes</p>
-            <a class="guest-link fw-semibold" href="{{ route('student.picture-login') }}">Use Picture Login</a>
+            <a class="guest-link fw-semibold" href="{{ route('student.picture-login') }}">Student Picture PIN Login</a>
             <p class="small mt-3 mb-0" style="color:var(--nl-muted)">
-                New guardian?
-                <a class="guest-link fw-semibold" href="{{ route('register') }}">Create an account</a>
+                New to NeuroLearn?
+                <a class="guest-link fw-semibold" href="{{ route('register') }}">Register</a>
             </p>
         </div>
     </form>

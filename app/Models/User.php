@@ -64,4 +64,9 @@ class User extends Authenticatable
     {
         return $this->hasOne(\App\Models\Student::class);
     }
+
+    public function schoolClasses()
+    {
+        return $this->hasMany(\App\Models\SchoolClass::class, 'teacher_id');
+    }
 }

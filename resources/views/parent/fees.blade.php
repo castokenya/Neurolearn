@@ -10,19 +10,22 @@
     </div>
     @endif
 
+    <div hidden role="status" aria-live="polite" data-payment-banner
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800"></div>
+
     <!-- Fee Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
             <span class="text-xs font-medium text-slate-500">Total Billed</span>
-            <p class="text-2xl font-bold text-slate-900 mt-1">KES {{ number_format($totalDue) }}</p>
+            <p data-fee-summary="total_billed" class="text-2xl font-bold text-slate-900 mt-1">KES {{ number_format($totalDue) }}</p>
         </div>
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
             <span class="text-xs font-medium text-slate-500">Total Paid</span>
-            <p class="text-2xl font-bold text-emerald-600 mt-1">KES {{ number_format($totalPaid) }}</p>
+            <p data-fee-summary="total_paid" class="text-2xl font-bold text-emerald-600 mt-1">KES {{ number_format($totalPaid) }}</p>
         </div>
         <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
             <span class="text-xs font-medium text-slate-500">Outstanding Balance</span>
-            <p class="text-2xl font-bold {{ $totalRemaining > 0 ? 'text-rose-600' : 'text-emerald-600' }} mt-1">
+            <p data-fee-summary="outstanding_balance" class="text-2xl font-bold {{ $totalRemaining > 0 ? 'text-rose-600' : 'text-emerald-600' }} mt-1">
                 KES {{ number_format($totalRemaining) }}
             </p>
         </div>
@@ -50,17 +53,17 @@
                 @php $balance = max(0, $invoice->amount_due - $invoice->amount_paid); @endphp
                 @php
                     $isComplete = (float) $invoice->amount_due > 0 && $balance <= 0;
-                    $statusLabel = $isComplete ? 'Fully Paid' : ((float) $invoice->amount_paid > 0 ? 'Partial Payment' : 'Unpaid');
+                    $statusLabel = $isComplete ? 'Paid' : ((float) $invoice->amount_paid > 0 ? 'Partial' : 'Unpaid');
                 @endphp
-                <tr>
+                <tr id="fee-row-{{ $invoice->id }}" data-fee-row="{{ $invoice->id }}">
                     <td class="py-3 pr-4 font-semibold text-slate-900">{{ $invoice->student->user->name }}</td>
                     <td class="py-3 pr-4 text-slate-600">{{ $invoice->term }}</td>
-                    <td class="py-3 pr-4 text-slate-700">KES {{ number_format($invoice->amount_due) }}</td>
-                    <td class="py-3 pr-4 text-emerald-700 font-semibold">KES {{ number_format($invoice->amount_paid) }}</td>
-                    <td class="py-3 pr-4 font-bold {{ $balance > 0 ? 'text-rose-600' : 'text-slate-500' }}">
+                    <td data-fee-due class="py-3 pr-4 text-slate-700">KES {{ number_format($invoice->amount_due) }}</td>
+                    <td data-fee-paid class="py-3 pr-4 text-emerald-700 font-semibold">KES {{ number_format($invoice->amount_paid) }}</td>
+                    <td data-fee-balance class="py-3 pr-4 font-bold {{ $balance > 0 ? 'text-rose-600' : 'text-slate-500' }}">
                         KES {{ number_format($balance) }}
                     </td>
-                    <td class="py-3 pr-4 text-slate-500">
+                    <td data-fee-method-ref class="py-3 pr-4 text-slate-500">
                         {{ $invoice->payment_method ? strtoupper($invoice->payment_method) : '—' }}
                         @if($invoice->mpesa_receipt)
                         <span class="block text-xs text-slate-500">M-Pesa receipt: {{ $invoice->mpesa_receipt }}</span>
@@ -69,20 +72,20 @@
                         @endif
                     </td>
                     <td class="py-3">
-                        <span class="px-2.5 py-1 rounded-full font-semibold {{ $isComplete ? 'bg-emerald-50 text-emerald-700' : ((float) $invoice->amount_paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
+                        <span data-fee-status class="px-2.5 py-1 rounded-full font-semibold {{ $isComplete ? 'bg-emerald-50 text-emerald-700' : ((float) $invoice->amount_paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
                             {{ $statusLabel }}
                         </span>
                     </td>
                     <td class="py-3">
                         @if(!$isComplete)
-                        <form method="POST" action="{{ route('parent.fees.mpesa.stk') }}" class="flex min-w-48 flex-col gap-1">
+                        <form data-payment-form method="POST" action="{{ route('parent.fees.mpesa.stk') }}" class="flex min-w-48 flex-col gap-1">
                             @csrf
                             <input type="hidden" name="fee_payment_id" value="{{ $invoice->id }}">
                             <input type="tel" name="phone" required maxlength="30" value="{{ auth()->user()->phone }}"
                                 placeholder="M-Pesa phone" aria-label="M-Pesa phone number"
                                 class="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs">
                             <div class="flex gap-1">
-                                <input type="number" name="amount" required min="1" max="{{ (int) floor($balance) }}"
+                                <input data-payment-amount type="number" name="amount" required min="1" max="{{ (int) floor($balance) }}"
                                     step="1" value="{{ (int) floor($balance) }}" aria-label="Payment amount in Kenyan shillings"
                                     class="w-24 rounded-lg border border-slate-200 px-2 py-1 text-xs">
                                 <button type="submit" class="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white hover:bg-emerald-700">
@@ -91,10 +94,9 @@
                             </div>
                         </form>
                         @endif
-                        @if($invoice->checkout_request_id && !$invoice->mpesa_receipt)
+                        @if($invoice->checkout_request_id && ($invoice->mpesa_status === 'pending' || (!$invoice->mpesa_status && !$invoice->mpesa_receipt)))
                         <button type="button" class="mt-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
                             data-mpesa-status-url="{{ route('parent.fees.mpesa.status', $invoice) }}"
-                            data-mpesa-status-note
                             aria-label="Refresh payment status">
                             Refresh payment status
                         </button>
@@ -113,10 +115,62 @@
 
     <script>
         const pendingStatusButtons = [...document.querySelectorAll('[data-mpesa-status-url]')];
-        let checkingStatus = false;
+        const currency = new Intl.NumberFormat('en-KE', { maximumFractionDigits: 0 });
+        const statusClasses = {
+            Paid: ['bg-emerald-50', 'text-emerald-700'],
+            Partial: ['bg-amber-50', 'text-amber-700'],
+            Unpaid: ['bg-rose-50', 'text-rose-700']
+        };
+        let reloadScheduled = false;
+
+        function setSummary(name, value) {
+            const element = document.querySelector(`[data-fee-summary="${name}"]`);
+            if (element) element.textContent = `KES ${currency.format(value)}`;
+            if (name === 'outstanding_balance' && element) {
+                element.classList.toggle('text-rose-600', value > 0);
+                element.classList.toggle('text-emerald-600', value <= 0);
+            }
+        }
+
+        function updatePaymentRow(payment) {
+            const row = document.querySelector(`[data-fee-row="${payment.fee_id}"]`);
+            if (!row) return;
+
+            row.querySelector('[data-fee-due]').textContent = `KES ${currency.format(payment.amount_due)}`;
+            row.querySelector('[data-fee-paid]').textContent = `KES ${currency.format(payment.amount_paid)}`;
+            const balanceCell = row.querySelector('[data-fee-balance]');
+            balanceCell.textContent = `KES ${currency.format(payment.balance)}`;
+            balanceCell.classList.toggle('text-rose-600', payment.balance > 0);
+            balanceCell.classList.toggle('text-slate-500', payment.balance <= 0);
+
+            const methodCell = row.querySelector('[data-fee-method-ref]');
+            methodCell.replaceChildren(document.createTextNode(payment.method_ref ? 'MPESA' : '—'));
+            if (payment.method_ref) {
+                const ref = document.createElement('span');
+                ref.className = 'block text-xs text-slate-500';
+                ref.textContent = `M-Pesa receipt / reference: ${payment.method_ref}`;
+                methodCell.append(ref);
+            }
+
+            const badge = row.querySelector('[data-fee-status]');
+            badge.textContent = payment.status;
+            badge.classList.remove('bg-emerald-50', 'text-emerald-700', 'bg-amber-50', 'text-amber-700', 'bg-rose-50', 'text-rose-700');
+            badge.classList.add(...(statusClasses[payment.status] || statusClasses.Unpaid));
+
+            const form = row.querySelector('[data-payment-form]');
+            if (form) {
+                form.hidden = payment.balance <= 0;
+                const amountInput = form.querySelector('[data-payment-amount]');
+                if (amountInput && payment.balance > 0) {
+                    amountInput.max = Math.floor(payment.balance);
+                    amountInput.value = Math.floor(payment.balance);
+                }
+            }
+        }
+
         async function refreshPaymentStatus(button, manual = false) {
-            if (checkingStatus) return false;
-            checkingStatus = true;
+            if (button.dataset.checking === 'true') return;
+            button.dataset.checking = 'true';
             const message = button.parentElement.querySelector('[data-mpesa-status-message]');
             button.disabled = true;
             if (manual) message.textContent = 'Checking payment status...';
@@ -128,28 +182,47 @@
                 });
                 if (!response.ok) throw new Error('Unable to check status');
                 const payment = await response.json();
-                if (payment.complete || payment.mpesa_receipt) {
-                    window.location.reload();
-                    return true;
+                setSummary('total_billed', payment.total_billed);
+                setSummary('total_paid', payment.total_paid);
+                setSummary('outstanding_balance', payment.outstanding_balance);
+                updatePaymentRow(payment);
+                message.textContent = payment.message;
+
+                if (payment.mpesa_status === 'completed') {
+                    const banner = document.querySelector('[data-payment-banner]');
+                    banner.textContent = payment.message;
+                    banner.hidden = false;
+                    button.hidden = true;
+                    if (!reloadScheduled) {
+                        reloadScheduled = true;
+                        window.setTimeout(() => window.location.reload(), 1200);
+                    }
+                } else if (payment.mpesa_status === 'failed') {
+                    button.hidden = true;
+                } else if (!manual && !message.textContent) {
+                    message.textContent = 'Payment is still pending. We will keep checking automatically.';
                 }
-                if (manual) message.textContent = 'Payment is still pending. We will keep checking automatically.';
             } catch (error) {
                 message.textContent = 'Could not check the payment status. Please try again.';
                 console.error(error);
             } finally {
                 button.disabled = false;
-                checkingStatus = false;
+                button.dataset.checking = 'false';
             }
-            return false;
         }
 
         pendingStatusButtons.forEach((button) => {
+            button.dataset.pollStarted = String(Date.now());
             button.addEventListener('click', () => refreshPaymentStatus(button, true));
         });
         if (pendingStatusButtons.length) {
             window.setInterval(() => {
-                if (!document.hidden && !checkingStatus) refreshPaymentStatus(pendingStatusButtons[0]);
-            }, 4000);
+                if (document.hidden) return;
+                pendingStatusButtons.forEach((button) => {
+                    const withinPollingWindow = Date.now() - Number(button.dataset.pollStarted) < 90000;
+                    if (!button.hidden && withinPollingWindow) refreshPaymentStatus(button);
+                });
+            }, 3000);
         }
     </script>
 

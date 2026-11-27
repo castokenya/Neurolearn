@@ -1,10 +1,4 @@
 <x-portal-layout title="Student Profile — Admin Portal" header="Student Profile">
-    @if(session('success'))
-    <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">
-        {{ session('success') }}
-    </div>
-    @endif
-
     @php
         $guardianName = $student->parent->name ?? $student->guardian_name;
         $guardianPhone = $student->parent->phone ?? $student->guardian_phone;

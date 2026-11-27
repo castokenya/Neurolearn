@@ -20,7 +20,7 @@ class AdminGuardianProvisioningTest extends TestCase
     {
         Mail::fake();
         $admin = User::factory()->create(['role' => 'admin']);
-        $class = SchoolClass::create(['name' => 'Visual Learning Group']);
+        $class = SchoolClass::create(['name' => 'Grade 1']);
 
         $this->actingAs($admin)
             ->post(route('admin.students.store'), $this->studentAdmissionData([
@@ -187,7 +187,7 @@ class AdminGuardianProvisioningTest extends TestCase
 
         $this->get(route('admin.students.create'))
             ->assertOk()
-            ->assertSee('Admission could not be completed')
+            ->assertSee('Please review the following')
             ->assertSee('learner@example.test');
         $this->assertSame(1, User::where('email', 'learner@example.test')->count());
         $this->assertSame(1, Student::where('admission_number', 'NLH-2026-300')->count());
